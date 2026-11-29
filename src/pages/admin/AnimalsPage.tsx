@@ -10,6 +10,7 @@ import {
   formatServiceType,
   getProgrammeShareMetadata,
   isBreedingProgramme,
+  isAustraliaToPalestineProgramme,
   normaliseProgrammeMatch,
 } from '@/lib/orderRules';
 import { useToast } from '@/contexts/ToastContext';
@@ -199,10 +200,17 @@ function EditAnimalModal({ animal, onClose, onSave }: {
   onSave: (id: string, patch: Partial<Animal>) => void;
 }) {
   const { toast } = useToast();
-  const { suppliers, programmes } = useAppData();
+  const { suppliers, programmes, orders, updateOrder } = useAppData();
   const activeProgrammes = programmes.filter(p => p.is_active || p.name === animal.programme);
   const clean = (v: string) => (v === 'To be assigned' || v === 'Pending' ? '' : v);
   const isOrderAnimal = Boolean(animal.order_ref || animal.animal_code);
+
+  const linkedOrder = orders.find(o => o.order_ref === animal.order_ref);
+  const isAuPal = Boolean(
+    linkedOrder
+      ? isAustraliaToPalestineProgramme(linkedOrder.programme, linkedOrder.programme_country)
+      : isAustraliaToPalestineProgramme(animal.programme ?? ''),
+  );
 
   const [programmeName, setProgrammeName] = useState(animal.programme ?? '');
   const [animalType, setAnimalType] = useState<AnimalType>(animal.animal_type);
@@ -216,6 +224,14 @@ function EditAnimalModal({ animal, onClose, onSave }: {
   const [location, setLocation] = useState(animal.location);
   const [supplier, setSupplier] = useState(clean(animal.supplier));
   const [qurbanHolder, setQurbanHolder] = useState(animal.qurban_name_holder ?? '');
+  const [deliveryPortion, setDeliveryPortion] = useState<'full' | 'one_third' | 'two_thirds' | 'nil' | ''>(
+    (animal.delivery_portion as 'full' | 'one_third' | 'two_thirds' | 'nil') || ''
+  );
+  const [pricePerShare, setPricePerShare] = useState(() => {
+    if (linkedOrder) return String(Math.round(linkedOrder.total_amount / (linkedOrder.quantity || 1)));
+    const prog = programmes.find(p => p.name === animal.programme);
+    return prog ? String(prog.price_per_share) : '';
+  });
 
   const handleSave = () => {
     if (!location.trim()) {
@@ -244,8 +260,18 @@ function EditAnimalModal({ animal, onClose, onSave }: {
       approx_weight: approxWeight.trim() || defaultApproxWeight(programmeName, animalType),
       location: location.trim(),
       supplier: supplier.trim() || 'To be assigned',
+      delivery_portion: deliveryPortion ? deliveryPortion : null,
       ...(isOrderAnimal ? { qurban_name_holder: qurbanHolder.trim() } : {}),
     });
+
+    if (linkedOrder && updateOrder) {
+      const parsedPrice = parseFloat(pricePerShare);
+      updateOrder(linkedOrder.id, {
+        ...(Number.isFinite(parsedPrice) && parsedPrice > 0 ? { total_amount: parsedPrice * (linkedOrder.quantity || 1) } : {}),
+        ...(deliveryPortion ? { delivery_portion: deliveryPortion } : {}),
+      });
+    }
+
     toast('success', 'Animal updated', `${animal.animal_code || animal.animal_ref} details saved`);
     onClose();
   };
@@ -302,6 +328,32 @@ function EditAnimalModal({ animal, onClose, onSave }: {
             <div className="form-group">
               <label className="form-label">Tag Number {isOrderAnimal ? '' : '*'}</label>
               <input className="form-input" placeholder="Pending" value={tagNumber} onChange={e => setTagNumber(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Delivery Portion (SG / Dest)</label>
+              <select
+                className="form-input form-select"
+                value={deliveryPortion}
+                onChange={e => setDeliveryPortion(e.target.value as any)}
+              >
+                <option value="">No portion (100% standard distribution)</option>
+                {!isAuPal && <option value="full">Full (100% SG Delivery)</option>}
+                <option value="one_third">1/3 (SG Delivery)</option>
+                <option value="two_thirds">2/3 (SG Delivery)</option>
+                <option value="nil">{isAuPal ? 'NIL (100% Palestine Distribution)' : 'NIL (100% Local Distribution)'}</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Share / Unit Price (SGD)</label>
+              <input
+                className="form-input"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="e.g. 360"
+                value={pricePerShare}
+                onChange={e => setPricePerShare(e.target.value)}
+              />
             </div>
             <div className="form-group">
               <label className="form-label">Approx. Weight Label</label>
@@ -1016,7 +1068,11 @@ export function AnimalsPage() {
                   <div style={{ fontWeight: 700, fontFamily: 'monospace', color: 'var(--aig-green-300)', fontSize: '0.875rem' }}>
                     {displayCode}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)' }}>{a.breed} · {a.animal_type}</div>
+                  {a.breed && a.breed !== 'To be assigned' && a.breed.toLowerCase() !== a.animal_type.toLowerCase() ? (
+                    <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)' }}>{a.breed} · {a.animal_type}</div>
+                  ) : (
+                    <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', textTransform: 'capitalize' }}>{a.animal_type}</div>
+                  )}
                 </div>
               </div>
 

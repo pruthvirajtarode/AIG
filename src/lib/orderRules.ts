@@ -31,10 +31,11 @@ export interface ParticipantIdentityConflict {
 
 export const ORDER_PAYMENT_OPTIONS: ReadonlyArray<{
   label: string;
-  value: 'paynow' | 'cash' | 'installment';
+  value: 'paynow' | 'cash' | 'installment' | 'credit_card';
   indonesiaOnly: boolean;
 }> = [
   { label: 'PayNow', value: 'paynow', indonesiaOnly: false },
+  { label: 'Card Payment (Master / Visa)', value: 'credit_card', indonesiaOnly: false },
   { label: 'Cash', value: 'cash', indonesiaOnly: false },
   { label: 'Installment', value: 'installment', indonesiaOnly: true },
 ];
@@ -44,6 +45,15 @@ export const AUSTRALIA_SINGAPORE_PORTION_OPTIONS: ReadonlyArray<{
   value: OrderDeliveryPortion;
 }> = [
   { label: 'Full', value: 'full' },
+  { label: '1/3', value: 'one_third' },
+  { label: '2/3', value: 'two_thirds' },
+  { label: 'NIL', value: 'nil' },
+];
+
+export const AUSTRALIA_PALESTINE_PORTION_OPTIONS: ReadonlyArray<{
+  label: string;
+  value: OrderDeliveryPortion;
+}> = [
   { label: '1/3', value: 'one_third' },
   { label: '2/3', value: 'two_thirds' },
   { label: 'NIL', value: 'nil' },
@@ -494,6 +504,9 @@ export function formatPaymentMethod(method?: string | null): string {
   switch (method.toLowerCase()) {
     case 'paynow':
       return 'PayNow';
+    case 'credit_card':
+    case 'card':
+      return 'Card Payment (Master / Visa)';
     case 'cash':
       return 'Cash';
     case 'installment':
@@ -635,10 +648,10 @@ export function validateOrderCandidate(
 
   const pm = (input.payment_method ?? '').trim().toLowerCase();
   const allowedMethods = ctx.allowLegacyValues
-    ? ['paynow', 'cash', 'installment', 'bank_transfer']
-    : ['paynow', 'cash', 'installment'];
+    ? ['paynow', 'cash', 'installment', 'bank_transfer', 'credit_card', 'card']
+    : ['paynow', 'cash', 'installment', 'credit_card'];
   if (!pm || !allowedMethods.includes(pm)) {
-    return { valid: false, error: 'Payment Method is required (PayNow, Cash, or Installment).' };
+    return { valid: false, error: 'Payment Method is required (PayNow, Card Payment, Cash, or Installment).' };
   }
 
   const isIndonesia = isIndonesiaProgramme(progName, resolvedCountry);
@@ -684,7 +697,14 @@ export function validateOrderCandidate(
         rawPortion = 'nil';
       }
       const dp = rawPortion.trim().toLowerCase();
-      if (!dp || !['full', 'one_third', 'two_thirds', 'nil'].includes(dp)) {
+      const allowedPortions = isAuPal ? ['one_third', 'two_thirds', 'nil'] : ['full', 'one_third', 'two_thirds', 'nil'];
+      if (!dp || !allowedPortions.includes(dp)) {
+        if (isAuPal && dp === 'full') {
+          return {
+            valid: false,
+            error: 'Full delivery in Singapore is not available for Australia → Palestine orders. Please select 1/3 (SG), 2/3 (SG), or NIL (Palestine).',
+          };
+        }
         const routeLabel = isAuPal
           ? 'Australia → Palestine'
           : isOtherAuNonSg
@@ -694,8 +714,8 @@ export function validateOrderCandidate(
           valid: false,
           error:
             input.quantity > 1
-              ? `Portion to be Delivered (Full, 1/3, 2/3, or NIL) is required for Qurban ${i + 1} (${routeLabel}).`
-              : `Portion to be Delivered (Full, 1/3, 2/3, or NIL) is required for ${routeLabel} orders.`,
+              ? `Portion to be Delivered (${isAuPal ? '1/3, 2/3, or NIL' : 'Full, 1/3, 2/3, or NIL'}) is required for Qurban ${i + 1} (${routeLabel}).`
+              : `Portion to be Delivered (${isAuPal ? '1/3, 2/3, or NIL' : 'Full, 1/3, 2/3, or NIL'}) is required for ${routeLabel} orders.`,
         };
       }
       normalizedPortions.push(dp as OrderDeliveryPortion);

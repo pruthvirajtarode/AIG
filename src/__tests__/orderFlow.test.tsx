@@ -417,7 +417,7 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     const visibleMethods = ORDER_PAYMENT_OPTIONS.filter(
       opt => !opt.indonesiaOnly || isIndonesiaProgramme(indonesiaProg.name, indonesiaProg.country),
     ).map(o => o.value);
-    expect(visibleMethods).toEqual(['paynow', 'cash', 'installment']);
+    expect(visibleMethods).toEqual(['paynow', 'credit_card', 'cash', 'installment']);
 
     const order = ctx.addOrder({
       order_ref: 'ORD-10050',
@@ -454,7 +454,7 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
       const visibleMethods = ORDER_PAYMENT_OPTIONS.filter(
         opt => !opt.indonesiaOnly || isIndonesiaProgramme(prog.name, prog.country),
       ).map(o => o.value);
-      expect(visibleMethods).toEqual(['paynow', 'cash']);
+      expect(visibleMethods).toEqual(['paynow', 'credit_card', 'cash']);
 
       expect(() =>
         ctx.addOrder({
@@ -2171,5 +2171,157 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     expect(paymentsHtml).toContain('Verified');
     expect(paymentsHtml).toContain('Pending Payment');
     expect(paymentsHtml).toContain('Live Payments');
+  });
+
+  it('TEST 27: Client Feedback Suite — Card payments, Breeding pricing ($342 vs $360), Au-Palestine portion rules, soft duplicate participant linking & payment proof updates', () => {
+    const store = mountAppDataStore();
+    let ctx = store.getState();
+
+    // 1. Verify Card payment option and formatting
+    const cardOpt = ORDER_PAYMENT_OPTIONS.find(o => o.value === 'credit_card');
+    expect(cardOpt).toBeDefined();
+    expect(cardOpt?.label).toBe('Card Payment (Master / Visa)');
+    expect(formatPaymentMethod('credit_card')).toBe('Card Payment (Master / Visa)');
+    expect(formatPaymentMethod('card')).toBe('Card Payment (Master / Visa)');
+
+    // 2. Verify Australia to Palestine portion rules (blocks 'full', allows 1/3, 2/3, nil)
+    const palProg = ctx.programmes.find(p => p.name.includes('Palestine'))!;
+    expect(palProg).toBeDefined();
+
+    const fullPortionAttempt = validateOrderCandidate(
+      {
+        order_ref: 'ORD-PAL-FULL',
+        full_name: 'Palestine Donor',
+        email: 'donor@palestine.org',
+        contact_number: '+65 9222 4444',
+        programme: palProg.name,
+        programme_id: palProg.id,
+        programme_country: palProg.country,
+        service_type: 'qurban',
+        payment_method: 'paynow',
+        delivery_portion: 'full',
+        quantity: 1,
+        total_amount: 355,
+        qurban_entries: [{ qurban_name_holder: 'Palestine Donor', delivery_portion: 'full' }],
+      },
+      { knownProgrammes: ctx.programmes },
+    );
+    expect(fullPortionAttempt.valid).toBe(false);
+    if (!fullPortionAttempt.valid) {
+      expect(fullPortionAttempt.error).toContain('Australia → Palestine');
+    }
+
+    const oneThirdAttempt = validateOrderCandidate(
+      {
+        order_ref: 'ORD-PAL-THIRD',
+        full_name: 'Palestine Donor',
+        email: 'donor@palestine.org',
+        contact_number: '+65 9222 4444',
+        programme: palProg.name,
+        programme_id: palProg.id,
+        programme_country: palProg.country,
+        service_type: 'qurban',
+        payment_method: 'paynow',
+        delivery_portion: 'one_third',
+        quantity: 1,
+        total_amount: 355,
+        qurban_entries: [{ qurban_name_holder: 'Palestine Donor', delivery_portion: 'one_third' }],
+      },
+      { knownProgrammes: ctx.programmes },
+    );
+    expect(oneThirdAttempt.valid).toBe(true);
+
+    // 3. Create initial order for "Khidr 1"
+    ctx.addOrder({
+      order_ref: 'ORD-KHIDR-01',
+      full_name: 'Khidr 1',
+      email: 'khidr@aigsuite.test',
+      contact_number: '+65 9712 3295',
+      programme: 'Indonesia - Breeding Programme',
+      service_type: 'qurban',
+      payment_method: 'installment',
+      quantity: 1,
+      total_amount: 360,
+      currency: 'SGD',
+      status: 'pending_payment',
+      installment_count: 2,
+      installments_paid: 1,
+      qurban_entries: [{ qurban_name_holder: 'Khidr 1' }],
+    });
+
+    ctx = store.getState();
+    const p1 = ctx.participants.find(p => p.email === 'khidr@aigsuite.test')!;
+    expect(p1).toBeDefined();
+    const o1 = ctx.orders.find(o => o.order_ref === 'ORD-KHIDR-01')!;
+    expect(o1).toBeDefined();
+
+    // 4. Same client orders 10 days later as "Khidr Test" with same email & phone:
+    // Should NOT create blocking identity conflict exception; links to existing participant!
+    const exCountBefore = ctx.exceptions.length;
+    ctx.addOrder({
+      order_ref: 'ORD-KHIDR-02',
+      full_name: 'Khidr Test',
+      email: 'khidr@aigsuite.test',
+      contact_number: '+65 9712 3295',
+      programme: 'Indonesia - Breeding Programme',
+      service_type: 'qurban',
+      payment_method: 'credit_card',
+      quantity: 1,
+      total_amount: 342, // full payment discount
+      currency: 'SGD',
+      status: 'pending_payment',
+      qurban_entries: [{ qurban_name_holder: 'Khidr Test' }],
+    });
+
+    ctx = store.getState();
+    const o2 = ctx.orders.find(o => o.order_ref === 'ORD-KHIDR-02')!;
+    expect(o2).toBeDefined();
+    expect(o2.participant_id).toBe(p1.id);
+    expect(ctx.exceptions.length).toBe(exCountBefore); // No new conflict exception created!
+
+    // 5. Verify updatePayment updates proof_url and advances installment cycle
+    const dummyPayment = {
+      id: 'pay-inst-test',
+      payment_ref: 'PAY-INST-001',
+      order_ref: 'ORD-KHIDR-01',
+      participant: 'Khidr 1',
+      amount: 360,
+      currency: 'SGD',
+      method: 'installment' as const,
+      installment_count: 2,
+      installments_paid: 1,
+      bank: 'PayNow',
+      status: 'submitted' as const,
+      submitted_at: new Date().toISOString(),
+      verified_at: null,
+      proof_url: null,
+      notes: null,
+      rejection_reason: null,
+    };
+    ctx.addPayment(dummyPayment);
+
+    ctx = store.getState();
+    expect(ctx.payments.some(p => p.id === 'pay-inst-test')).toBe(true);
+
+    // Update with proof and record final cycle
+    ctx.updatePayment('pay-inst-test', {
+      proof_url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      installments_paid: 2,
+      status: 'verified',
+    });
+
+    ctx = store.getState();
+    const updatedPay = ctx.payments.find(p => p.id === 'pay-inst-test')!;
+    expect(updatedPay.proof_url).toContain('data:image/png;base64');
+    expect(updatedPay.installments_paid).toBe(2);
+    expect(updatedPay.status).toBe('verified');
+
+    // Linked order should also have synchronized installments_paid = 2
+    const syncedOrder = ctx.orders.find(o => o.order_ref === 'ORD-KHIDR-01')!;
+    expect(syncedOrder.installments_paid).toBe(2);
+
+    // 6. Verify AnimalsPage does not display "To be assigned"
+    const animalsHtml = store.renderScreen(<AnimalsPage />);
+    expect(animalsHtml).not.toContain('>To be assigned ·');
   });
 });

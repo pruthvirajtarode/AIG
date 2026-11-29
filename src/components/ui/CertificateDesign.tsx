@@ -81,24 +81,35 @@ function GoldRosetteSeal() {
 // ── Ustaz Signature Block (both templates) ─────────────────────
 function UstazSignatureBlock() {
   return (
-    <div style={{ textAlign: 'center', flexShrink: 0, minWidth: 'clamp(80px, 15vw, 155px)' }}>
+    <div style={{ textAlign: 'center', flexShrink: 0, minWidth: 'clamp(90px, 16vw, 165px)' }}>
       <svg
-        viewBox="0 0 180 55"
-        style={{ width: 'clamp(64px, 12vw, 130px)', height: 'clamp(22px, 4vw, 42px)', display: 'block', margin: '0 auto 2px' }}
+        viewBox="0 0 190 58"
+        style={{ width: 'clamp(70px, 13vw, 138px)', height: 'clamp(24px, 4.4vw, 44px)', display: 'block', margin: '0 auto 3px' }}
       >
         <path
-          d="M25,40 C38,12 52,10 48,32 C45,45 64,16 76,26 C86,34 96,14 110,28 C120,38 138,15 156,22 C135,34 85,38 18,44"
+          d="M 18,38 C 30,12 44,14 48,28 C 52,38 68,16 80,24 C 92,30 102,12 116,22 C 128,30 144,14 162,18 C 172,20 182,24 176,32 C 168,40 120,42 22,46"
           fill="none"
           stroke="#ffffff"
-          strokeWidth="2.1"
+          strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          opacity="0.92"
+          opacity="0.95"
+        />
+        <path
+          d="M 64,28 Q 78,8 92,26"
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          opacity="0.85"
         />
       </svg>
-      <div style={{ height: 1, background: 'rgba(255,255,255,0.75)', width: '100%', marginBottom: 4 }} />
-      <div style={{ fontSize: 'clamp(6px, 0.82vw, 10.5px)', color: '#ffffff', fontWeight: 700, letterSpacing: '0.05em' }}>
-        UST KHIDR MUHAMMAD
+      <div style={{ height: 1.2, background: 'rgba(212,168,50,0.85)', width: '100%', marginBottom: 4 }} />
+      <div style={{ fontSize: 'clamp(6.5px, 0.88vw, 11px)', color: '#ffffff', fontWeight: 700, letterSpacing: '0.06em' }}>
+        USTAZ KHIDR MUHAMMAD
+      </div>
+      <div style={{ fontSize: 'clamp(5.5px, 0.7vw, 9px)', color: '#d4a832', fontWeight: 500, letterSpacing: '0.04em', marginTop: 1 }}>
+        Authorised Signatory
       </div>
     </div>
   );
@@ -392,15 +403,15 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
           </div>
         )}
 
-        {/* Verification code */}
+        {/* Official digital certificate reference & verification code */}
         <div style={{
-          marginTop: '0.35em',
-          fontSize: 'clamp(5.5px, 0.75vw, 9.5px)',
-          color: 'rgba(255,255,255,0.4)',
+          marginTop: '0.45em',
+          fontSize: 'clamp(5.5px, 0.75vw, 9px)',
+          color: 'rgba(212,168,50,0.7)',
           fontFamily: 'monospace',
-          letterSpacing: '0.08em',
+          letterSpacing: '0.06em',
         }}>
-          VERIFICATION: {cert.verification_code} · {cert.certificate_ref} · {cert.animal_ref}
+          OFFICIAL DIGITAL CERTIFICATE · {cert.certificate_ref} · {cert.verification_code}
         </div>
       </div>
     </div>

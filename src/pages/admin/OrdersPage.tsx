@@ -589,7 +589,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
   // ── Order fields ─────────────────────────────────────────
   const [programmeId,     setProgrammeId]     = useState('');
   const [serviceType,     setServiceType]     = useState<'qurban' | 'aqiqah'>('qurban');
-  const [paymentMethod,   setPaymentMethod]   = useState<'paynow' | 'cash' | 'installment'>('paynow');
+  const [paymentMethod,   setPaymentMethod]   = useState<'paynow' | 'cash' | 'installment' | 'credit_card'>('paynow');
   const [installmentCount, setInstallmentCount] = useState<number>(2);
   const [installmentsPaid, setInstallmentsPaid] = useState<number>(0);
   const [numQurbans,      setNumQurbans]      = useState(1);
@@ -667,14 +667,23 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
     setQurbanEntries(prev => prev.map((e, i) => (i === idx ? { ...e, delivery_portion: portion } : e)));
   };
 
+  const isBreedingProg = (progName?: string | null) =>
+    Boolean(progName && /breeding/i.test(progName));
+
   const handleProgrammeChange = (id: string) => {
     setProgrammeId(id);
     setFormError(null);
     const prog = activeProgrammes.find(p => p.id === id);
-    if (prog) {
-      setPrice(String(prog.price_per_share));
-    }
     const nextIsIndonesia = prog ? isIndonesiaProgramme(prog.name, prog.country) : false;
+    const isBreeding = prog ? isBreedingProg(prog.name) : false;
+
+    if (prog) {
+      if (isBreeding && paymentMethod !== 'installment') {
+        setPrice('342'); // Special upfront full payment discount (SGD 342 vs SGD 360)
+      } else {
+        setPrice(String(prog.price_per_share));
+      }
+    }
     if (!nextIsIndonesia && paymentMethod === 'installment') {
       setPaymentMethod('paynow');
       setInstallmentsPaid(0);
@@ -965,6 +974,11 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                   <div className="form-group" style={{ gridColumn: '1 / -1' }} data-testid="order-payment-plan-group">
                     <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span>Payment Plan / Instalment Period *</span>
+                      {selectedProg && isBreedingProg(selectedProg.name) && paymentMethod !== 'installment' && (
+                        <span style={{ fontSize: '0.72rem', color: 'var(--aig-green-300)', fontWeight: 600 }}>
+                          Full Payment Offer: SGD 342 · Discounted from SGD 360
+                        </span>
+                      )}
                       {paymentMethod === 'installment' && (
                         <span style={{ fontSize: '0.72rem', color: 'var(--aig-green-300)', fontWeight: 600 }}>
                           {installmentCount} Monthly Cycles · {formatCurrency(((parseFloat(price) || 0) * numQurbans) / installmentCount, selectedProg?.currency ?? 'SGD')}/cycle
@@ -977,6 +991,9 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                         onClick={() => {
                           setPaymentMethod('paynow');
                           setInstallmentsPaid(0);
+                          if (selectedProg && isBreedingProg(selectedProg.name)) {
+                            setPrice('342');
+                          }
                         }}
                         style={{
                           padding: '0.625rem 0.75rem',
@@ -995,7 +1012,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                           {paymentMethod !== 'installment' && <span style={{ fontSize: '0.65rem', background: 'var(--aig-green-500)', color: '#fff', padding: '0.1rem 0.35rem', borderRadius: 4 }}>Active</span>}
                         </div>
                         <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                          100% Upfront ({formatCurrency((parseFloat(price) || 0) * numQurbans, selectedProg?.currency ?? 'SGD')})
+                          {selectedProg && isBreedingProg(selectedProg.name) ? '100% Upfront (SGD 342 - Save SGD 18)' : `100% Upfront (${formatCurrency((parseFloat(price) || 0) * numQurbans, selectedProg?.currency ?? 'SGD')})`}
                         </div>
                       </button>
 
@@ -1005,6 +1022,9 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                           setPaymentMethod('installment');
                           setInstallmentCount(2);
                           if (installmentsPaid > 2) setInstallmentsPaid(2);
+                          if (selectedProg && isBreedingProg(selectedProg.name)) {
+                            setPrice('360');
+                          }
                         }}
                         style={{
                           padding: '0.625rem 0.75rem',
@@ -1023,7 +1043,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                           {paymentMethod === 'installment' && installmentCount === 2 && <span style={{ fontSize: '0.65rem', background: 'var(--aig-green-500)', color: '#fff', padding: '0.1rem 0.35rem', borderRadius: 4 }}>Active</span>}
                         </div>
                         <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                          2 × {formatCurrency(((parseFloat(price) || 0) * numQurbans) / 2, selectedProg?.currency ?? 'SGD')}/cycle
+                          2 × {formatCurrency((((selectedProg && isBreedingProg(selectedProg.name)) ? 360 : (parseFloat(price) || 0)) * numQurbans) / 2, selectedProg?.currency ?? 'SGD')}/cycle
                         </div>
                       </button>
 
@@ -1033,6 +1053,9 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                           setPaymentMethod('installment');
                           setInstallmentCount(3);
                           if (installmentsPaid > 3) setInstallmentsPaid(3);
+                          if (selectedProg && isBreedingProg(selectedProg.name)) {
+                            setPrice('360');
+                          }
                         }}
                         style={{
                           padding: '0.625rem 0.75rem',
@@ -1051,14 +1074,14 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                           {paymentMethod === 'installment' && installmentCount === 3 && <span style={{ fontSize: '0.65rem', background: 'var(--aig-green-500)', color: '#fff', padding: '0.1rem 0.35rem', borderRadius: 4 }}>Active</span>}
                         </div>
                         <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                          3 × {formatCurrency(((parseFloat(price) || 0) * numQurbans) / 3, selectedProg?.currency ?? 'SGD')}/cycle
+                          3 × {formatCurrency((((selectedProg && isBreedingProg(selectedProg.name)) ? 360 : (parseFloat(price) || 0)) * numQurbans) / 3, selectedProg?.currency ?? 'SGD')}/cycle
                         </div>
                       </button>
                     </div>
                   </div>
                 )}
 
-                {/* Installment Options (only when Payment Method = Installment) */}
+                {/* Installment Options (only when Payment Method = Installment: 2 Cycles or 3 Cycles only) */}
                 {paymentMethod === 'installment' && (
                   <>
                     <div className="form-group">
@@ -1073,14 +1096,14 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                           if (installmentsPaid > n) setInstallmentsPaid(n);
                         }}
                       >
-                        {[2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(n => (
+                        {[2, 3].map(n => (
                           <option key={n} value={n}>
                             {n} Cycles ({n} Monthly Installments · {formatCurrency(((parseFloat(price) || 0) * numQurbans) / n, selectedProg?.currency ?? 'SGD')}/cycle)
                           </option>
                         ))}
                       </select>
                       <div style={{ display: 'flex', gap: '0.35rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
-                        {[2, 3, 4].map(c => (
+                        {[2, 3].map(c => (
                           <button
                             key={c}
                             type="button"
@@ -1096,7 +1119,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                         ))}
                       </div>
                       <div style={{ fontSize: '0.7rem', color: 'var(--aig-green-300)', marginTop: '0.25rem' }}>
-                        {installmentCount} × {formatCurrency(((parseFloat(price) || 0) * numQurbans) / installmentCount, selectedProg?.currency ?? 'SGD')} · Registered with automated installment nudges
+                        {installmentCount} × {formatCurrency(((parseFloat(price) || 0) * numQurbans) / installmentCount, selectedProg?.currency ?? 'SGD')} · WhatsApp automated payment reminders active
                       </div>
                     </div>
                     <div className="form-group">
@@ -1113,15 +1136,16 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                           }
                         }}
                       >
-                        {Array.from({ length: Math.max(installmentCount, 3) + 1 }, (_, i) => {
-                          const maxCount = Math.max(installmentCount, i);
+                        {Array.from({ length: installmentCount + 1 }, (_, i) => {
+                          const perCycle = ((parseFloat(price) || 0) * numQurbans) / installmentCount;
+                          const amountPaid = i * perCycle;
                           return (
                             <option key={i} value={i}>
                               {i === 0
-                                ? `0 of ${maxCount} Paid (0 Portions Paid · Pending)`
-                                : i === maxCount
-                                ? `${i} of ${maxCount} Paid (${i} of ${maxCount} Portions Paid · Full Payment Verified)`
-                                : `${i} of ${maxCount} Paid (${i} of ${maxCount} Portions Paid)`}
+                                ? `0 of ${installmentCount} Paid (Pending Payment)`
+                                : i === installmentCount
+                                ? `${i} of ${installmentCount} Paid (${formatCurrency(amountPaid, selectedProg?.currency ?? 'SGD')} · Fully Paid)`
+                                : `${i} of ${installmentCount} Paid (${Math.round((i / installmentCount) * 100)}% · ${formatCurrency(amountPaid, selectedProg?.currency ?? 'SGD')})`}
                             </option>
                           );
                         })}
@@ -1257,16 +1281,14 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                             </span>
                           </label>
                           <div className="portion-btn-group">
-                            {AUSTRALIA_SINGAPORE_PORTION_OPTIONS.map(dp => {
+                            {AUSTRALIA_SINGAPORE_PORTION_OPTIONS.filter(dp => !isAuPal || dp.value !== 'full').map(dp => {
                               const active = entry.delivery_portion === dp.value;
                               const label = isAuPal
                                 ? dp.value === 'one_third'
                                   ? '1/3 (SG)'
                                   : dp.value === 'two_thirds'
                                     ? '2/3 (SG)'
-                                    : dp.value === 'full'
-                                      ? 'Full (SG)'
-                                      : 'NIL (Palestine)'
+                                    : 'NIL (Palestine)'
                                 : dp.label;
                               return (
                                 <button
@@ -1349,7 +1371,7 @@ function EditOrderModal({ order, onClose, onSave }: {
   const [contactNumber, setContactNumber] = useState(order.contact_number ?? '');
   const [programmeId, setProgrammeId] = useState(initialProg?.id ?? '');
   const [serviceType, setServiceType] = useState<'qurban' | 'aqiqah' | 'nazar'>(order.service_type ?? 'qurban');
-  const [paymentMethod, setPaymentMethod] = useState<'paynow' | 'cash' | 'installment' | 'bank_transfer'>(order.payment_method ?? 'paynow');
+  const [paymentMethod, setPaymentMethod] = useState<'paynow' | 'cash' | 'installment' | 'bank_transfer' | 'credit_card'>(order.payment_method ?? 'paynow');
   const [installmentCount, setInstallmentCount] = useState<number>(order.installment_count ?? 2);
   const [installmentsPaid, setInstallmentsPaid] = useState<number>(order.installments_paid ?? 0);
   const [numQurbans, setNumQurbans] = useState(order.quantity);
@@ -1659,7 +1681,7 @@ function EditOrderModal({ order, onClose, onSave }: {
                         }
                       }}
                     >
-                      {[2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(n => (
+                      {[2, 3].map(n => (
                         <option key={n} value={n}>
                           {n} Cycles ({n} Monthly Installments · {formatCurrency(((parseFloat(unitPrice) || 0) * numQurbans) / n, selectedProg?.currency ?? order.currency)}/cycle)
                         </option>
@@ -1680,15 +1702,16 @@ function EditOrderModal({ order, onClose, onSave }: {
                         }
                       }}
                     >
-                      {Array.from({ length: Math.max(installmentCount, 3) + 1 }, (_, i) => {
-                        const maxCount = Math.max(installmentCount, i);
+                      {Array.from({ length: installmentCount + 1 }, (_, i) => {
+                        const perCycle = ((parseFloat(unitPrice) || 0) * numQurbans) / installmentCount;
+                        const amountPaid = i * perCycle;
                         return (
                           <option key={i} value={i}>
                             {i === 0
-                              ? `0 of ${maxCount} Paid (0 Portions Paid · Pending)`
-                              : i === maxCount
-                              ? `${i} of ${maxCount} Paid (${i} of ${maxCount} Portions Paid · Full Payment Verified)`
-                              : `${i} of ${maxCount} Paid (${i} of ${maxCount} Portions Paid)`}
+                              ? `0 of ${installmentCount} Paid (Pending Payment)`
+                              : i === installmentCount
+                              ? `${i} of ${installmentCount} Paid (${formatCurrency(amountPaid, selectedProg?.currency ?? order.currency)} · Fully Paid)`
+                              : `${i} of ${installmentCount} Paid (${Math.round((i / installmentCount) * 100)}% · ${formatCurrency(amountPaid, selectedProg?.currency ?? order.currency)})`}
                           </option>
                         );
                       })}
@@ -1763,16 +1786,14 @@ function EditOrderModal({ order, onClose, onSave }: {
                             </span>
                           </label>
                           <div className="portion-btn-group">
-                            {AUSTRALIA_SINGAPORE_PORTION_OPTIONS.map(dp => {
+                            {AUSTRALIA_SINGAPORE_PORTION_OPTIONS.filter(dp => !isAuPal || dp.value !== 'full').map(dp => {
                               const active = entry.delivery_portion === dp.value;
                               const label = isAuPal
                                 ? dp.value === 'one_third'
                                   ? '1/3 (SG)'
                                   : dp.value === 'two_thirds'
                                     ? '2/3 (SG)'
-                                    : dp.value === 'full'
-                                      ? 'Full (SG)'
-                                      : 'NIL (Palestine)'
+                                    : 'NIL (Palestine)'
                                 : dp.label;
                               return (
                                 <button

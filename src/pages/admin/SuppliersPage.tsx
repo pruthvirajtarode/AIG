@@ -117,7 +117,8 @@ function SupplierModal({ supplier, onClose }: { supplier?: AppSupplier; onClose:
 
 export function SuppliersPage() {
   usePageTitle('Suppliers');
-  const { suppliers } = useAppData();
+  const { toast } = useToast();
+  const { suppliers, updateSupplier } = useAppData();
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editSupplier, setEditSupplier] = useState<AppSupplier | undefined>();
@@ -175,9 +176,19 @@ export function SuppliersPage() {
                 <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>{s.name}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--aig-green-400)', fontFamily: 'monospace' }}>{s.supplier_ref}</div>
               </div>
-              <span className={`badge ${s.is_active ? 'badge-green' : 'badge-gray'}`}>
-                {s.is_active ? 'Active' : 'Inactive'}
-              </span>
+              <button
+                type="button"
+                onClick={e => {
+                  e.stopPropagation();
+                  updateSupplier({ ...s, is_active: !s.is_active });
+                  toast('success', s.is_active ? 'Supplier Inactive' : 'Supplier Active', `${s.name} is now ${!s.is_active ? 'Active' : 'Inactive'}`);
+                }}
+                className={`badge ${s.is_active ? 'badge-green' : 'badge-gray'}`}
+                style={{ cursor: 'pointer', border: 'none' }}
+                title="Click to toggle Active / Inactive"
+              >
+                {s.is_active ? 'Active ✓' : 'Inactive'}
+              </button>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>

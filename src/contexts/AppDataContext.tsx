@@ -28,8 +28,10 @@ import {
   getProgrammeShareMetadata,
   isBreedingProgramme,
   nextOrderRef,
+  normaliseEmail,
   normaliseName,
   normaliseOrderRef,
+  normalisePhone,
   normaliseProgrammeMatch,
   participantFullName,
   participantsMatch,
@@ -71,7 +73,7 @@ export type AppOrder = {
   programme_id?: string;
   programme_country?: string;
   service_type?: 'qurban' | 'aqiqah' | 'nazar';
-  payment_method?: 'paynow' | 'cash' | 'installment' | 'bank_transfer';
+  payment_method?: 'paynow' | 'cash' | 'installment' | 'bank_transfer' | 'credit_card';
   installment_count?: number;
   installments_paid?: number;
   installment_schedule?: InstallmentScheduleItem[];
@@ -274,7 +276,7 @@ export type NewOrderInput = {
   programme_id?: string;
   programme_country?: string;
   service_type: 'qurban' | 'aqiqah' | 'nazar';
-  payment_method: 'paynow' | 'cash' | 'installment' | 'bank_transfer';
+  payment_method: 'paynow' | 'cash' | 'installment' | 'bank_transfer' | 'credit_card';
   installment_count?: number;
   installments_paid?: number;
   delivery_portion?: 'full' | 'one_third' | 'two_thirds' | 'nil' | null;
@@ -299,7 +301,7 @@ export type UpdateOrderInput = {
   programme_id?: string;
   programme_country?: string;
   service_type?: 'qurban' | 'aqiqah' | 'nazar';
-  payment_method?: 'paynow' | 'cash' | 'installment' | 'bank_transfer';
+  payment_method?: 'paynow' | 'cash' | 'installment' | 'bank_transfer' | 'credit_card';
   installment_count?: number;
   installments_paid?: number;
   installment_schedule?: InstallmentScheduleItem[];
@@ -964,6 +966,7 @@ type AppDataContextType = AppData & {
 
   // Payment actions
   addPayment: (p: AppPayment) => void;
+  updatePayment: (id: string, patch: Partial<AppPayment>) => void;
   verifyPayment: (id: string) => void;
   rejectPayment: (id: string, reason?: string) => void;
   deletePayment: (id: string) => void;
@@ -1398,7 +1401,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
       let next: AppData = { ...d };
 
-      // Add participant only if not already present (3-field normalized check)
+      // Add participant only if not already present:
+      // - 3-field match OR same client with matching Email AND Phone
+      const inEmail = normaliseEmail(input.email);
+      const inPhone = normalisePhone(input.contact_number);
       const dupParticipant = next.participants.find(
         p =>
           p.id === participantId ||
@@ -1409,12 +1415,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
               contact_number: input.contact_number,
             },
             p,
-          ),
+          ) ||
+          (Boolean(inEmail && inPhone) &&
+            normaliseEmail(p.email) === inEmail &&
+            normalisePhone(p.phone || p.contact_number) === inPhone),
       );
 
       let finalOrder = order;
       if (!dupParticipant) {
-        // Phase 2.2: Detect ambiguous identity conflicts (email or phone matches existing differently named participant)
+        // Detect ambiguous identity conflicts (only 1 field matches while another differs)
         const identityConflicts = detectParticipantIdentityConflicts(
           {
             full_name: input.full_name,
@@ -1444,11 +1453,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             related_entity_id: participantRecord.participant_ref,
           });
         }
-      } else if (dupParticipant.id !== participantId) {
+      } else {
         finalOrder = {
           ...order,
           participant_id: dupParticipant.id,
-          participant: participantFullName(dupParticipant),
+          participant: participantFullName(dupParticipant) || order.participant,
         };
       }
 
@@ -2220,6 +2229,41 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     commit((d, actor) => withLog({ ...d, payments: [p, ...d.payments] }, actor, 'payment.created', 'payment', p.payment_ref, `Payment ${p.payment_ref} recorded`));
   }, [commit]);
 
+  const updatePayment = useCallback((id: string, patch: Partial<AppPayment>) => {
+    commit((d, actor) => {
+      const existing = d.payments.find(p => p.id === id);
+      if (!existing) return d;
+      const updated: AppPayment = { ...existing, ...patch };
+      let next: AppData = {
+        ...d,
+        payments: d.payments.map(p => (p.id === id ? updated : p)),
+      };
+      if (patch.installments_paid !== undefined || patch.installment_count !== undefined) {
+        next = {
+          ...next,
+          orders: next.orders.map(o => {
+            if (o.order_ref === existing.order_ref) {
+              return {
+                ...o,
+                installments_paid: patch.installments_paid ?? o.installments_paid,
+                installment_count: patch.installment_count ?? o.installment_count,
+              };
+            }
+            return o;
+          }),
+        };
+      }
+      return withLog(
+        next,
+        actor,
+        'payment.updated',
+        'payment',
+        existing.payment_ref,
+        `Payment ${existing.payment_ref} updated (${Object.keys(patch).join(', ')})`,
+      );
+    });
+  }, [commit]);
+
   const verifyPayment = useCallback((id: string) => {
     let verifiedInfo: { payment: AppPayment; order?: AppOrder } | null = null;
     commit((d, actor) => {
@@ -2819,7 +2863,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     participants, programmes, suppliers,
     addOrder, updateOrder, updateOrderStatus, cancelOrder, deleteOrder, markOrderInvoiceSent,
     addAnimal, updateAnimal, updateAnimalStatus, deleteAnimal,
-    addPayment, verifyPayment, rejectPayment, deletePayment, recordInstallmentPayment, sendInstallmentReminder,
+    addPayment, updatePayment, verifyPayment, rejectPayment, deletePayment, recordInstallmentPayment, sendInstallmentReminder,
     updateDeliveryStatus, updateDelivery,
     updateCertStatus,
     addParticipant, updateParticipant, deleteParticipant, clearAllData,
@@ -2831,7 +2875,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     data, participants, programmes, suppliers,
     addOrder, updateOrder, updateOrderStatus, cancelOrder, deleteOrder, markOrderInvoiceSent,
     addAnimal, updateAnimal, updateAnimalStatus, deleteAnimal,
-    addPayment, verifyPayment, rejectPayment, deletePayment, recordInstallmentPayment, sendInstallmentReminder,
+    addPayment, updatePayment, verifyPayment, rejectPayment, deletePayment, recordInstallmentPayment, sendInstallmentReminder,
     updateDeliveryStatus, updateDelivery,
     updateCertStatus,
     addParticipant, updateParticipant, deleteParticipant, clearAllData,

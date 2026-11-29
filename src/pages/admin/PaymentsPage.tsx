@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { Search, CheckCircle2, XCircle, Eye, Clock, X, Upload, Download, ExternalLink, ZoomIn, ZoomOut, FileX, Trash2 } from 'lucide-react';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
@@ -102,17 +102,48 @@ function ProofViewer({ payment, onClose }: { payment: Payment; onClose: () => vo
   );
 }
 
-function PaymentDetailModal({ payment, linkedOrder, onClose, onVerify, onReject, onDelete }: {
+function PaymentDetailModal({ payment, linkedOrder, onClose, onVerify, onReject, onDelete, onUpdate }: {
   payment: Payment;
   linkedOrder?: AppOrder;
   onClose: () => void;
   onVerify: (id: string) => void;
   onReject: (id: string, reason?: string) => void;
   onDelete?: (id: string) => void;
+  onUpdate?: (id: string, patch: Partial<Payment>) => void;
 }) {
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [showProof, setShowProof] = useState(false);
+  const [currentProofUrl, setCurrentProofUrl] = useState(payment.proof_url ?? null);
+
+  const isInstallment = payment.method === 'installment' || linkedOrder?.payment_method === 'installment';
+  const totalCycles = payment.installment_count || linkedOrder?.installment_count || 3;
+  const cyclesPaid = payment.installments_paid ?? linkedOrder?.installments_paid ?? 0;
+  const perCycleAmount = payment.amount / totalCycles;
+  const totalAmount = payment.amount;
+  const amountPaidSoFar = Math.min(totalAmount, cyclesPaid * perCycleAmount);
+  const remainingCycles = Math.max(0, totalCycles - cyclesPaid);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast('error', 'File too large', 'Please upload a proof file smaller than 10MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      setCurrentProofUrl(result);
+      if (onUpdate) {
+        onUpdate(payment.id, { proof_url: result });
+        toast('success', 'Proof uploaded', `Payment proof uploaded for ${payment.payment_ref}`);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal modal-lg" onClick={e => e.stopPropagation()}>
@@ -171,18 +202,117 @@ function PaymentDetailModal({ payment, linkedOrder, onClose, onVerify, onReject,
               <div style={{ marginTop: '1.25rem', padding: '1rem', background: 'var(--surface-700)', borderRadius: 8, border: '1px dashed var(--border-default)', textAlign: 'center' }}>
                 <Upload size={20} color="var(--text-muted)" style={{ margin: '0 auto 0.5rem' }} />
                 <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Bank slip / proof of payment</div>
-                <button
-                  type="button"
-                  id="view-proof-btn"
-                  className="btn btn-secondary btn-sm"
-                  style={{ marginTop: '0.5rem' }}
-                  onClick={() => setShowProof(true)}
-                >
-                  View Proof
-                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,application/pdf"
+                  style={{ display: 'none' }}
+                  onChange={handleFileChange}
+                />
+                <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    style={{ gap: '0.35rem' }}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload size={13} /> {currentProofUrl ? 'Change Proof' : 'Upload Proof'}
+                  </button>
+                  <button
+                    type="button"
+                    id="view-proof-btn"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setShowProof(true)}
+                  >
+                    View Proof
+                  </button>
+                </div>
+                {currentProofUrl && (
+                  <div style={{ fontSize: '0.72rem', color: 'var(--aig-green-400)', marginTop: '0.35rem' }}>
+                    ✓ Proof attached
+                  </div>
+                )}
               </div>
             </div>
           </div>
+
+          {/* Installment Progress Tracking at a Glance */}
+          {isInstallment && (
+            <div style={{
+              marginTop: '1.25rem',
+              padding: '1rem',
+              borderRadius: 10,
+              background: 'rgba(47,168,118,0.08)',
+              border: '1.5px solid rgba(47,168,118,0.25)',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--aig-green-300)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Installment Tracking ({totalCycles} Cycles)
+                </span>
+                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: cyclesPaid >= totalCycles ? 'var(--success)' : 'var(--orange)' }}>
+                  {cyclesPaid} of {totalCycles} Cycles Paid ({Math.round((cyclesPaid / totalCycles) * 100)}%)
+                </span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.5rem', marginBottom: '0.75rem', fontSize: '0.75rem' }}>
+                <div style={{ padding: '0.5rem', background: 'var(--surface-900)', borderRadius: 6 }}>
+                  <div style={{ color: 'var(--text-muted)' }}>Per Cycle</div>
+                  <div style={{ fontWeight: 700, color: '#fff' }}>{formatCurrency(perCycleAmount, payment.currency)}</div>
+                </div>
+                <div style={{ padding: '0.5rem', background: 'var(--surface-900)', borderRadius: 6 }}>
+                  <div style={{ color: 'var(--text-muted)' }}>Paid to Date</div>
+                  <div style={{ fontWeight: 700, color: 'var(--aig-green-300)' }}>{formatCurrency(amountPaidSoFar, payment.currency)}</div>
+                </div>
+                <div style={{ padding: '0.5rem', background: 'var(--surface-900)', borderRadius: 6 }}>
+                  <div style={{ color: 'var(--text-muted)' }}>Remaining</div>
+                  <div style={{ fontWeight: 700, color: remainingCycles > 0 ? 'var(--orange)' : 'var(--success)' }}>
+                    {formatCurrency(Math.max(0, totalAmount - amountPaidSoFar), payment.currency)} ({remainingCycles} cycles)
+                  </div>
+                </div>
+              </div>
+              {/* Visual cycle tabs */}
+              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                {Array.from({ length: totalCycles }, (_, idx) => {
+                  const isCyclePaid = idx < cyclesPaid;
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        flex: 1,
+                        padding: '0.4rem',
+                        borderRadius: 6,
+                        textAlign: 'center',
+                        fontSize: '0.7rem',
+                        fontWeight: 600,
+                        background: isCyclePaid ? 'var(--aig-green-500)' : 'var(--surface-800)',
+                        color: isCyclePaid ? '#fff' : 'var(--text-muted)',
+                        border: isCyclePaid ? '1px solid var(--aig-green-400)' : '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      Cycle {idx + 1} {isCyclePaid ? '✓' : 'Pending'}
+                    </div>
+                  );
+                })}
+              </div>
+              {cyclesPaid < totalCycles && onUpdate && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary"
+                  style={{ width: '100%', gap: '0.35rem', justifyContent: 'center' }}
+                  onClick={() => {
+                    const nextCycles = cyclesPaid + 1;
+                    onUpdate(payment.id, {
+                      installments_paid: nextCycles,
+                      status: nextCycles >= totalCycles ? 'verified' : payment.status,
+                      verified_at: nextCycles >= totalCycles ? (new Date()).toISOString() : payment.verified_at,
+                    });
+                    toast('success', 'Installment Recorded', `Cycle ${nextCycles} of ${totalCycles} recorded for ${payment.payment_ref}`);
+                  }}
+                >
+                  <CheckCircle2 size={14} /> Record Cycle {cyclesPaid + 1} Payment ({formatCurrency(perCycleAmount, payment.currency)})
+                </button>
+              )}
+            </div>
+          )}
 
           {['pending', 'submitted', 'under_review', 'rejected'].includes(payment.status) ? (
             <div style={{ marginTop: '1.5rem', padding: '1rem', background: 'var(--surface-700)', borderRadius: 8 }}>
@@ -255,7 +385,7 @@ function PaymentDetailModal({ payment, linkedOrder, onClose, onVerify, onReject,
 export function PaymentsPage() {
   usePageTitle('Payments');
   const { toast } = useToast();
-  const { payments, orders, verifyPayment, rejectPayment, deletePayment } = useAppData();
+  const { payments, orders, verifyPayment, rejectPayment, deletePayment, updatePayment } = useAppData();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [showCancelled, setShowCancelled] = useState(false);
@@ -310,6 +440,7 @@ export function PaymentsPage() {
           onVerify={verifyPayment}
           onReject={rejectPayment}
           onDelete={deletePayment}
+          onUpdate={updatePayment}
         />
       )}
 

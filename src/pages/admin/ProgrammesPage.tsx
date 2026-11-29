@@ -156,7 +156,8 @@ function ProgrammeModal({ programme, onClose }: { programme?: AppProgramme; onCl
 
 export function ProgrammesPage() {
   usePageTitle('Programmes');
-  const { programmes } = useAppData();
+  const { toast } = useToast();
+  const { programmes, updateProgramme } = useAppData();
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editProgramme, setEditProgramme] = useState<AppProgramme | undefined>();
@@ -218,9 +219,18 @@ export function ProgrammesPage() {
                     </div>
                   </div>
                 </div>
-                <span className={`badge ${p.is_active ? 'badge-green' : 'badge-gray'}`}>
-                  {p.is_active ? 'Active' : 'Inactive'}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateProgramme({ ...p, is_active: !p.is_active });
+                    toast('success', p.is_active ? 'Programme Disabled' : 'Programme Activated', `${p.name} is now ${!p.is_active ? 'Active' : 'Inactive'}`);
+                  }}
+                  className={`badge ${p.is_active ? 'badge-green' : 'badge-gray'}`}
+                  style={{ cursor: 'pointer', border: 'none', transition: 'all 0.15s ease' }}
+                  title="Click to toggle Active / Inactive"
+                >
+                  {p.is_active ? 'Active ✓' : 'Inactive'}
+                </button>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '1rem', fontSize: '0.8125rem' }}>
