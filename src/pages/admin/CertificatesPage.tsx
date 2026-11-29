@@ -323,8 +323,8 @@ function CertificateTemplateStudioModal({ onClose }: { onClose: () => void }) {
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}><X size={18} /></button>
         </div>
 
-        {/* Studio Body: Split View (Controls Left, Live Preview Right) */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 420px) 1fr', flex: 1, overflowY: 'auto' }}>
+        {/* Studio Body: Split View (Controls Left, Live Preview Right on Desktop; Stacks on Mobile) */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', flex: 1, overflowY: 'auto' }}>
           {/* Controls Panel */}
           <div style={{ padding: '1.25rem', borderRight: '1px solid rgba(255,255,255,0.08)', background: '#0a0d13', overflowY: 'auto' }}>
             {/* Template Selector Tabs */}
