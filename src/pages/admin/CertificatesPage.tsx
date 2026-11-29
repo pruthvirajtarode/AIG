@@ -162,7 +162,7 @@ export function CertificatesPage() {
     await new Promise(r => setTimeout(r, 1200)); // simulate
     setGenerating(null);
     updateStatus(id, 'generated');
-    toast('success', 'Certificate generated!', `Certificate for ${name} is ready in Participant Portal & WhatsApp notification sent.`);
+    toast('success', 'Certificate generated!', `Certificate for ${name} is ready in Participant Portal (WhatsApp & Email notifications dispatched).`);
   }, [toast, updateStatus]);
 
   const handleBulkGenerate = useCallback(async () => {
@@ -187,11 +187,11 @@ export function CertificatesPage() {
     toast(
       isLive ? 'success' : 'info',
       isLive
-        ? `${toSend.length} WhatsApp notifications sent!`
-        : `${toSend.length} certificates marked sent (WhatsApp Sandbox Mode)`,
+        ? `${toSend.length} WhatsApp & Email notifications sent!`
+        : `${toSend.length} certificates marked sent (Sandbox Mode)`,
       isLive
-        ? `Sent from ${OFFICIAL_WHATSAPP_DISPLAY} with Portal PDF download link (Email fallback active).`
-        : 'Configure the WhatsApp Cloud API Edge Function secrets to enable live Meta delivery.',
+        ? `Sent from ${OFFICIAL_WHATSAPP_DISPLAY} and official email with Portal PDF download link.`
+        : 'Configure the WhatsApp Cloud API and Resend secrets on Edge Functions to enable live external delivery.',
     );
   }, [liveCerts, toast, updateCertStatus]);
 
@@ -202,10 +202,10 @@ export function CertificatesPage() {
     const isLive = conn === 'connected' || conn === 'edge_function_configured';
     toast(
       isLive ? 'success' : 'info',
-      isLive ? 'Certificate-Ready WhatsApp sent!' : 'Certificate Marked Sent (WhatsApp Sandbox Mode)',
+      isLive ? 'Certificate-Ready WhatsApp & Email sent!' : 'Certificate Marked Sent (Sandbox Mode)',
       isLive
-        ? `Notified ${cert.qurban_name_holder || cert.participant_name} from ${OFFICIAL_WHATSAPP_DISPLAY} (Email fallback enabled) to download PDF in Portal.`
-        : `WhatsApp provider is not connected live yet — logged sandbox dispatch for ${cert.qurban_name_holder || cert.participant_name}.`,
+        ? `Notified ${cert.qurban_name_holder || cert.participant_name} via WhatsApp (${OFFICIAL_WHATSAPP_DISPLAY}) and registered email to download PDF in Portal.`
+        : `Notification logged in sandbox mode for ${cert.qurban_name_holder || cert.participant_name}.`,
     );
   }, [toast, updateCertStatus]);
 

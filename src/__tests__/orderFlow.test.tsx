@@ -2324,4 +2324,68 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     const animalsHtml = store.renderScreen(<AnimalsPage />);
     expect(animalsHtml).not.toContain('>To be assigned ·');
   });
+
+  it('TEST 28: Certificate ready sends dual notification (direct email with HTML & portal link + WhatsApp message)', async () => {
+    const sentEmails: Array<{ to: string; subject: string; body: string; html?: string }> = [];
+    const sentWhatsApp: Array<{ to?: string; subject?: string; body: string }> = [];
+
+    notificationService.setProviders({
+      email: {
+        name: 'test-email-provider',
+        send: async p => {
+          sentEmails.push({
+            to: p.recipient.email ?? '',
+            subject: p.subject ?? '',
+            body: p.body,
+            html: p.html,
+          });
+          return { success: true, channelUsed: 'email', providerRef: 'em-cert-01' };
+        },
+      },
+      whatsapp: {
+        name: 'test-whatsapp-provider',
+        send: async p => {
+          sentWhatsApp.push({
+            to: p.recipient.phone,
+            subject: p.subject,
+            body: p.body,
+          });
+          return { success: true, channelUsed: 'whatsapp', providerRef: 'wa-cert-01' };
+        },
+      },
+    });
+
+    const res = await notificationService.notifyCertificateReady({
+      recipient: { name: 'Muhammad Yusuf', email: 'ykmuhammad@hotmail.com', phone: '+65 9712 3295' },
+      orderRef: 'ORD-10010',
+      certificateRef: 'CERT-2026-00002',
+      programme: 'Australia to Singapore - Sheep',
+    });
+
+    // Both WhatsApp AND Email were sent!
+    expect(res.success).toBe(true);
+    expect(res.channelUsed).toBe('whatsapp');
+    expect(res.emailSent).toBe(true);
+    expect(sentEmails).toHaveLength(1);
+    expect(sentWhatsApp).toHaveLength(1);
+
+    // Verify email details & portal download link
+    expect(sentEmails[0].to).toBe('ykmuhammad@hotmail.com');
+    expect(sentEmails[0].subject).toContain('CERT-2026-00002');
+    expect(sentEmails[0].body).toContain('/portal/certificates?order=ORD-10010');
+    expect(sentEmails[0].html).toContain('Download Certificate (PDF)');
+
+    // Verify WhatsApp notification
+    expect(sentWhatsApp[0].body).toContain('CERT-2026-00002');
+    expect(sentWhatsApp[0].body).toContain('/portal/certificates?order=ORD-10010');
+
+    // Verify admin test email method
+    const testEmailRes = await notificationService.sendAdminTestEmail({
+      recipientName: 'Admin Staff',
+      recipientEmail: 'info@daredevildigital.com',
+    });
+    expect(testEmailRes.success).toBe(true);
+    expect(sentEmails).toHaveLength(2);
+    expect(sentEmails[1].to).toBe('info@daredevildigital.com');
+  });
 });

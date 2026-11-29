@@ -102,6 +102,7 @@ async function sendEmailViaProvider(params: {
   to: string;
   subject: string;
   body: string;
+  html?: string;
 }): Promise<{ success: boolean; providerRef?: string; error?: string }> {
   const resendKey = Deno.env.get('RESEND_API_KEY');
   const fromEmail = Deno.env.get('NOTIFICATION_EMAIL_FROM') || 'Al Ihsan Group <noreply@alihsangroup.sg>';
@@ -112,18 +113,23 @@ async function sendEmailViaProvider(params: {
     };
   }
 
+  const emailPayload: Record<string, unknown> = {
+    from: fromEmail,
+    to: [params.to],
+    subject: params.subject,
+    text: params.body,
+  };
+  if (params.html) {
+    emailPayload.html = params.html;
+  }
+
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${resendKey}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      from: fromEmail,
-      to: [params.to],
-      subject: params.subject,
-      text: params.body,
-    }),
+    body: JSON.stringify(emailPayload),
   });
 
   const json = await res.json().catch(() => ({}));
@@ -232,12 +238,13 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // Direct Email Request (e.g., One-Time Order Confirmation & Invoice)
+  // Direct Email Request (e.g., One-Time Order Confirmation & Invoice, Certificate Ready)
   if (channel === 'email') {
     const emailRes = await sendEmailViaProvider({
       to: recipient.email ?? '',
       subject: body.subject || 'Al Ihsan Group — Qurban Notification',
       body: body.body || '',
+      html: body.html,
     });
 
     const deliveryState = emailRes.success ? 'accepted_by_provider' : 'failed';
@@ -467,6 +474,7 @@ Deno.serve(async (req: Request) => {
       to: recipient.email.trim(),
       subject: body.subject || `Al Ihsan Group — Qurban Update (${orderRef || 'Notification'})`,
       body: body.body || '',
+      html: body.html,
     });
 
     const finalState = fallbackEmail.success ? 'fallback_completed' : 'failed';

@@ -242,6 +242,7 @@ export interface NotificationPayload {
   templateId?: string;
   subject?: string;
   body: string;
+  html?: string;
   variables?: Record<string, string>;
   metadata?: Record<string, unknown>;
   idempotencyKey?: string;
@@ -259,6 +260,8 @@ export interface NotificationResult {
   recipientPhoneE164?: string;
   retryCount?: number;
   idempotentReplay?: boolean;
+  emailSent?: boolean;
+  whatsappSent?: boolean;
   error?: string;
   errorCode?: string;
 }
@@ -493,6 +496,7 @@ class EdgeFunctionEmailProvider implements NotificationProvider {
         templateId: payload.templateId,
         subject: payload.subject,
         body: payload.body,
+        html: payload.html,
         orderRef: payload.orderRef,
         idempotencyKey: payload.idempotencyKey,
         metadata: payload.metadata,
@@ -523,6 +527,184 @@ class EdgeFunctionEmailProvider implements NotificationProvider {
       errorCode: res.errorCode,
     };
   }
+}
+
+export function generateOrderInvoiceEmailHtml(params: {
+  participantName: string;
+  orderRef: string;
+  programme: string;
+  quantity: number;
+  totalFormatted: string;
+  paymentMethodLabel: string;
+  serviceTypeLabel: string;
+  portalUrl: string;
+}): string {
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Confirmation &amp; Invoice - ${params.orderRef}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0b1410; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #e2e8f0;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #0b1410; padding: 30px 15px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width: 600px; background-color: #121e17; border: 1px solid #1f3526; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,0.5);">
+          <tr>
+            <td style="padding: 28px 32px; background: linear-gradient(135deg, #123321 0%, #0d2216 100%); border-bottom: 2px solid #2d6a4f; text-align: center;">
+              <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #52b788; letter-spacing: 0.5px;">AL IHSAN GROUP</h1>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #a3b18a; text-transform: uppercase; letter-spacing: 1.5px;">Official Order Confirmation &amp; Invoice</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 32px;">
+              <p style="margin: 0 0 16px; font-size: 16px; color: #e2e8f0;">Assalamu Alaikum <strong>${params.participantName}</strong>,</p>
+              <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6; color: #cbd5e1;">
+                Thank you for your ${params.serviceTypeLabel} booking with Al Ihsan Group Singapore. Your booking details and invoice are recorded below:
+              </p>
+              
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #16241c; border: 1px solid #243c2c; border-radius: 8px; margin-bottom: 24px;">
+                <tr>
+                  <td style="padding: 16px 20px; border-bottom: 1px solid #203527;">
+                    <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px;">Order Reference</div>
+                    <div style="font-size: 16px; font-weight: 700; color: #52b788; font-family: monospace;">${params.orderRef}</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 16px 20px; border-bottom: 1px solid #203527;">
+                    <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px;">Programme</div>
+                    <div style="font-size: 15px; font-weight: 600; color: #e2e8f0;">${params.programme}</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 16px 20px; border-bottom: 1px solid #203527;">
+                    <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px;">Quantity</div>
+                    <div style="font-size: 15px; color: #e2e8f0;">${params.quantity} portion(s)</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 16px 20px; border-bottom: 1px solid #203527;">
+                    <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px;">Payment Method</div>
+                    <div style="font-size: 15px; color: #e2e8f0;">${params.paymentMethodLabel}</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 16px 20px; background-color: #1a2c21;">
+                    <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px;">Total Amount</div>
+                    <div style="font-size: 20px; font-weight: 700; color: #f3c647;">${params.totalFormatted}</div>
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom: 24px;">
+                <tr>
+                  <td align="center">
+                    <a href="${params.portalUrl}" target="_blank" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #2d6a4f 0%, #1b4332 100%); color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; border-radius: 8px; border: 1px solid #40916c; box-shadow: 0 4px 12px rgba(45,106,79,0.4);">
+                      Track in Participant Portal &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #94a3b8; text-align: center;">
+                Subsequent status updates and certificate readiness notifications will be sent to your WhatsApp and email.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 20px 32px; background-color: #0d1612; border-top: 1px solid #1a2a1f; text-align: center;">
+              <p style="margin: 0 0 6px; font-size: 12px; color: #64748b;">
+                Al Ihsan Group (AIG PTE LTD) &middot; Singapore &middot; Tel: +65 8545 6783
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+export function generateCertificateReadyEmailHtml(params: {
+  participantName: string;
+  orderRef: string;
+  certificateRef: string;
+  programme: string;
+  portalCertUrl: string;
+}): string {
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Qurban Certificate is Ready</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0b1410; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #e2e8f0;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #0b1410; padding: 30px 15px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width: 600px; background-color: #121e17; border: 1px solid #1f3526; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,0.5);">
+          <tr>
+            <td style="padding: 28px 32px; background: linear-gradient(135deg, #123321 0%, #0d2216 100%); border-bottom: 2px solid #2d6a4f; text-align: center;">
+              <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #52b788; letter-spacing: 0.5px;">AL IHSAN GROUP</h1>
+              <p style="margin: 4px 0 0; font-size: 13px; color: #a3b18a; text-transform: uppercase; letter-spacing: 1.5px;">Qurban &amp; Aqiqah 2026 (1447H)</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 32px;">
+              <p style="margin: 0 0 16px; font-size: 16px; color: #e2e8f0;">Assalamu Alaikum <strong>${params.participantName}</strong>,</p>
+              <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6; color: #cbd5e1;">
+                Alhamdulillah! Your official digital Qurban Certificate has been issued and verified by Ustaz Khidr Muhammad.
+              </p>
+              
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #16241c; border: 1px solid #243c2c; border-radius: 8px; margin-bottom: 28px;">
+                <tr>
+                  <td style="padding: 20px;">
+                    <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px; margin-bottom: 4px;">Certificate Reference</div>
+                    <div style="font-size: 18px; font-weight: 700; color: #f3c647; font-family: monospace; margin-bottom: 16px;">${params.certificateRef}</div>
+
+                    <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px; margin-bottom: 4px;">Order Reference</div>
+                    <div style="font-size: 15px; font-weight: 600; color: #e2e8f0; font-family: monospace; margin-bottom: 16px;">${params.orderRef}</div>
+
+                    <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px; margin-bottom: 4px;">Programme</div>
+                    <div style="font-size: 15px; font-weight: 600; color: #e2e8f0;">${params.programme}</div>
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom: 28px;">
+                <tr>
+                  <td align="center">
+                    <a href="${params.portalCertUrl}" target="_blank" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #2d6a4f 0%, #1b4332 100%); color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; border-radius: 8px; border: 1px solid #40916c; box-shadow: 0 4px 12px rgba(45,106,79,0.4);">
+                      Download Certificate (PDF) &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #94a3b8; text-align: center;">
+                You can also access this anytime in your <a href="${params.portalCertUrl}" style="color: #52b788; text-decoration: underline;">Participant Portal</a> using your registered email.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 20px 32px; background-color: #0d1612; border-top: 1px solid #1a2a1f; text-align: center;">
+              <p style="margin: 0 0 6px; font-size: 12px; color: #64748b;">
+                Al Ihsan Group (AIG PTE LTD) &middot; Singapore &middot; Tel: +65 8545 6783
+              </p>
+              <p style="margin: 0; font-size: 11px; color: #475569;">
+                This is an automated notification. For inquiries, reply to our official WhatsApp at +65 8545 6783.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
 // ── Webhook HMAC-SHA256 Signature Verification Helper ────────────────────────
@@ -1273,6 +1455,16 @@ class NotificationService {
           `Total Amount: ${params.totalFormatted}\n\n` +
           `Track your order anytime in your Participant Portal: ${portalOrdersUrl}\n` +
           `Subsequent updates will be sent via WhatsApp from ${this.officialWhatsAppSender}.`,
+        html: generateOrderInvoiceEmailHtml({
+          participantName: params.recipient.name,
+          orderRef: params.orderRef,
+          programme: params.programme,
+          quantity: params.quantity,
+          totalFormatted: params.totalFormatted,
+          paymentMethodLabel: params.paymentMethodLabel,
+          serviceTypeLabel: params.serviceTypeLabel,
+          portalUrl: portalOrdersUrl,
+        }),
       });
       emailSent = emailRes.success;
       emailDeliveryState = emailRes.deliveryState ?? (emailRes.success ? 'accepted_by_provider' : 'failed');
@@ -1452,17 +1644,45 @@ class NotificationService {
 
   /**
    * Confirmed Rule 4 — Certificate-Ready Notification:
-   * Sent via WhatsApp (with Email fallback if WhatsApp fails), directing the
-   * participant to download their PDF certificate directly from the Participant Portal.
+   * Dual Notification:
+   * 1. Official Certificate Email dispatched to registered email (with PDF download button in HTML).
+   * 2. WhatsApp notification dispatched with Meta-approved utility template (+65 8545 6783).
+   * 3. Automatic fallback if WhatsApp fails.
    */
   async notifyCertificateReady(params: {
-    recipient: { name: string; email?: string; phone?: string };
+    recipient: { name: string; email?: string; phone?: string; optedOut?: boolean };
     orderRef: string;
     certificateRef: string;
     programme: string;
   }): Promise<NotificationResult> {
     const portalCertUrl = `${this.portalBaseUrl}/portal/certificates?order=${encodeURIComponent(params.orderRef)}`;
-    return this.sendWhatsAppWithEmailFallback({
+    const certEmailHtml = generateCertificateReadyEmailHtml({
+      participantName: params.recipient.name,
+      orderRef: params.orderRef,
+      certificateRef: params.certificateRef,
+      programme: params.programme,
+      portalCertUrl,
+    });
+
+    let emailResult: NotificationResult | undefined;
+    if (params.recipient.email?.trim() && !params.recipient.optedOut) {
+      emailResult = await this.sendEmail({
+        recipient: params.recipient,
+        eventType: 'certificate.ready',
+        orderRef: params.orderRef,
+        idempotencyKey: `cert-ready-email:${params.certificateRef}`,
+        subject: `Al Ihsan Group — Qurban Certificate Ready (${params.certificateRef} · ${params.orderRef})`,
+        body:
+          `Assalamu Alaikum ${params.recipient.name},\n\n` +
+          `Alhamdulillah! Your official Qurban Digital Certificate (${params.certificateRef}) for Order ${params.orderRef} (${params.programme}) is now ready.\n\n` +
+          `You can view and download your official PDF certificate directly in your Participant Portal:\n` +
+          `${portalCertUrl}\n\n` +
+          `Thank you for choosing Al Ihsan Group for your Qurban 2026.`,
+        html: certEmailHtml,
+      });
+    }
+
+    const waResult = await this.sendWhatsApp({
       recipient: params.recipient,
       eventType: 'certificate.ready',
       orderRef: params.orderRef,
@@ -1480,6 +1700,77 @@ class NotificationService {
         `Assalamu Alaikum ${params.recipient.name}, Alhamdulillah! Your Qurban Certificate (${params.certificateRef}) ` +
         `for Order ${params.orderRef} (${params.programme}) is now ready. ` +
         `Please log in to your Participant Portal to view and download your PDF certificate: ${portalCertUrl}`,
+    });
+
+    if (waResult.success) {
+      return {
+        ...waResult,
+        channelUsed: 'whatsapp',
+        fallbackUsed: false,
+        emailSent: emailResult?.success ?? false,
+        whatsappSent: true,
+      };
+    }
+
+    // If WhatsApp failed, but email was already sent and succeeded
+    if (emailResult && emailResult.success) {
+      return {
+        ...emailResult,
+        channelUsed: 'email',
+        fallbackUsed: true,
+        deliveryState: emailResult.isSimulated ? 'simulated' : 'fallback_completed',
+        emailSent: true,
+        whatsappSent: false,
+      };
+    }
+
+    // If WhatsApp failed and email was not dispatched yet, dispatch fallback email
+    if (!emailResult && params.recipient.email?.trim() && !params.recipient.optedOut) {
+      const fallbackEmail = await this.sendEmail({
+        recipient: params.recipient,
+        eventType: 'certificate.ready',
+        orderRef: params.orderRef,
+        idempotencyKey: `cert-ready-fallback:${params.certificateRef}`,
+        subject: `Al Ihsan Group — Qurban Certificate Ready (${params.orderRef})`,
+        body:
+          `Assalamu Alaikum ${params.recipient.name}, Alhamdulillah! Your Qurban Certificate (${params.certificateRef}) ` +
+          `for Order ${params.orderRef} (${params.programme}) is now ready.\n\n` +
+          `Download your PDF certificate in your Participant Portal: ${portalCertUrl}`,
+        html: certEmailHtml,
+      });
+      return {
+        ...fallbackEmail,
+        channelUsed: 'email',
+        fallbackUsed: true,
+        emailSent: fallbackEmail.success,
+        whatsappSent: false,
+      };
+    }
+
+    return waResult;
+  }
+
+  /**
+   * Controlled admin test email check (used from Settings -> Integrations).
+   */
+  async sendAdminTestEmail(params: {
+    recipientName: string;
+    recipientEmail: string;
+  }): Promise<NotificationResult> {
+    return this.sendEmail({
+      recipient: {
+        name: params.recipientName,
+        email: params.recipientEmail,
+      },
+      eventType: 'order.confirmation',
+      orderRef: 'ORD-TEST-EMAIL',
+      subject: 'Al Ihsan Group — Direct Email Delivery Test',
+      body:
+        `Assalamu Alaikum ${params.recipientName},\n\n` +
+        `This is a verified test email from Al Ihsan Group (AIGMS).\n\n` +
+        `Your email delivery integration via Server-Side Resend Provider is working properly!\n\n` +
+        `Participant Portal: ${this.portalBaseUrl}/portal\n\n` +
+        `Timestamp: ${new Date().toISOString()}`,
     });
   }
 

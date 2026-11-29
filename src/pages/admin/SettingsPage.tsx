@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { Settings, Bell, Shield, Globe, CreditCard, Save, ChevronRight, Send, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Settings, Bell, Shield, Globe, CreditCard, Save, ChevronRight, Send, Mail, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useToast } from '@/contexts/ToastContext';
 import { OFFICIAL_WHATSAPP_DISPLAY, OFFICIAL_WHATSAPP_NUMBER } from '@/lib/orderRules';
 import { notificationService, WHATSAPP_TEMPLATE_REGISTRY } from '@/services/notificationService';
@@ -81,7 +81,7 @@ function GeneralSettings() {
 function NotificationSettings() {
   const channels = [
     { name: `WhatsApp Business (Primary — ${OFFICIAL_WHATSAPP_DISPLAY})`, key: 'whatsapp', enabled: true, desc: 'Primary communication channel via Meta WhatsApp Cloud API' },
-    { name: 'Email (One-Time Invoice + Automatic Fallback)', key: 'email', enabled: true, desc: 'Sends Order Confirmation & Invoice once, and acts as automatic fallback if WhatsApp delivery fails' },
+    { name: 'Email (Order Invoices + Certificates + Fallback)', key: 'email', enabled: true, desc: 'Dispatches Order Confirmation Invoices & Certificate-Ready PDF links directly to Email, and serves as automatic fallback for status updates' },
     { name: 'Participant Portal (In-App + PDF Certificate Download)', key: 'in_app', enabled: true, desc: 'Participants view progress and download PDF Qurban Certificates directly from the portal' },
     { name: 'SMS', key: 'sms', enabled: false, desc: 'Disabled' },
   ];
@@ -90,14 +90,14 @@ function NotificationSettings() {
     { event: 'Payment Notifications (Verified / Rejected)', email: false, whatsapp: true, rule: 'WhatsApp primary (Email fallback)' },
     { event: 'Qurban Status Updates (Allocated / Complete / Delivery)', email: false, whatsapp: true, rule: 'WhatsApp primary (Email fallback)' },
     { event: 'Indonesia Breeding Weight Updates', email: false, whatsapp: true, rule: 'WhatsApp primary (Email fallback)' },
-    { event: 'Certificate-Ready Notification (Portal PDF Download Link)', email: false, whatsapp: true, rule: 'WhatsApp primary (Email fallback)' },
+    { event: 'Certificate-Ready Notification (Portal PDF Download Link)', email: true, whatsapp: true, rule: 'WhatsApp + Email (Dual Notification)' },
   ];
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div className="card">
         <div className="heading-md" style={{ marginBottom: '0.5rem' }}>Channel Priority & Fallback Policy</div>
         <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-          WhatsApp (<strong>{OFFICIAL_WHATSAPP_DISPLAY}</strong>) is configured as the primary channel, with automatic Email fallback whenever WhatsApp delivery fails. Order Confirmation &amp; Invoice is emailed once upon order creation.
+          WhatsApp (<strong>{OFFICIAL_WHATSAPP_DISPLAY}</strong>) and Email are configured for dual notification on Order Confirmation &amp; Invoices and Certificate-Ready alerts, with automatic Email fallback whenever WhatsApp delivery fails.
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {channels.map(c => (
@@ -196,6 +196,7 @@ function IntegrationsSettings() {
   const [testPhone, setTestPhone] = useState('+6588240612');
   const [testEmail, setTestEmail] = useState('info@daredevildigital.com');
   const [sendingTest, setSendingTest] = useState(false);
+  const [sendingEmailTest, setSendingEmailTest] = useState(false);
 
   void diagTick;
   const diag = notificationService.getDiagnostics();
@@ -251,6 +252,38 @@ function IntegrationsSettings() {
       }
     } finally {
       setSendingTest(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    if (!testEmail || !testEmail.includes('@')) {
+      toast('warning', 'Valid Email Required', 'Please enter a valid recipient email address.');
+      return;
+    }
+    setSendingEmailTest(true);
+    try {
+      const res = await notificationService.sendAdminTestEmail({
+        recipientName: 'AIG Staff Admin',
+        recipientEmail: testEmail,
+      });
+      setDiagTick(t => t + 1);
+      if (res.isSimulated) {
+        toast(
+          'info',
+          'Sandbox Email Logged 🧪',
+          `Email delivery simulated for ${testEmail}. To send live emails, set RESEND_API_KEY in Supabase Edge Function secrets.`,
+        );
+      } else if (res.success) {
+        toast(
+          'success',
+          'Test Email Dispatched! ✉️',
+          `Official email successfully dispatched to ${testEmail} via Resend. Check your inbox!`,
+        );
+      } else {
+        toast('error', 'Email Test Failed', res.error || 'Email provider rejected test email.');
+      }
+    } finally {
+      setSendingEmailTest(false);
     }
   };
 
@@ -455,9 +488,9 @@ function IntegrationsSettings() {
       <div className="card">
         <div className="heading-md" style={{ marginBottom: '0.35rem' }}>Controlled Admin Test Notification</div>
         <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
-          Test the WhatsApp primary + Email fallback pipeline and inspect the resulting delivery state (<code>accepted_by_provider</code> vs <code>simulated</code>).
+          Test the WhatsApp primary (+65 8545 6783) and direct Email delivery pipelines, and inspect the resulting delivery state (<code>accepted_by_provider</code> vs <code>simulated</code>).
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '0.75rem', alignItems: 'end' }} className="settings-grid-2">
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto auto', gap: '0.75rem', alignItems: 'end' }} className="settings-grid-2">
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Test Recipient Phone (E.164)</label>
             <input
@@ -469,7 +502,7 @@ function IntegrationsSettings() {
             />
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Fallback Email Address</label>
+            <label className="form-label">Recipient Email Address</label>
             <input
               className="form-input"
               type="email"
@@ -486,7 +519,17 @@ function IntegrationsSettings() {
             data-testid="send-test-notification-btn"
           >
             <Send size={15} />
-            {sendingTest ? 'Dispatching…' : 'Send Test Notification'}
+            {sendingTest ? 'Sending…' : 'Test WhatsApp'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline-green"
+            onClick={handleSendTestEmail}
+            disabled={sendingEmailTest}
+            data-testid="send-test-email-btn"
+          >
+            <Mail size={15} />
+            {sendingEmailTest ? 'Sending…' : 'Test Email'}
           </button>
         </div>
 
