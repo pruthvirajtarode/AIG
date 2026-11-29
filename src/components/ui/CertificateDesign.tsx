@@ -50,30 +50,20 @@ function Lantern({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) 
   );
 }
 
-// ── Gold Rosette Ribbon Seal SVG (cert-sample-2.png) ───────────
+// ── Gold Rosette Ribbon Seal (cert-sample-2.png) ───────────
 function GoldRosetteSeal() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }} data-testid="certificate-gold-rosette-seal">
-      <svg
-        viewBox="0 0 80 100"
-        style={{ width: 'clamp(32px, 6.2vw, 64px)', height: 'clamp(40px, 7.6vw, 78px)', display: 'block' }}
-      >
-        <defs>
-          <radialGradient id="goldRosetteGrad" cx="50%" cy="42%" r="55%">
-            <stop offset="0%" stopColor="#fff2b2" />
-            <stop offset="45%" stopColor="#d4a832" />
-            <stop offset="85%" stopColor="#926c15" />
-            <stop offset="100%" stopColor="#65490b" />
-          </radialGradient>
-        </defs>
-        {/* Twin flowing ribbons */}
-        <path d="M28,56 L18,95 L29,87 L36,96 L38,58 Z" fill="#b8891e" stroke="#65490b" strokeWidth="0.8" />
-        <path d="M52,56 L62,95 L51,87 L44,96 L42,58 Z" fill="#d4a832" stroke="#65490b" strokeWidth="0.8" />
-        {/* Serrated outer gold rosette */}
-        <circle cx="40" cy="38" r="28" fill="url(#goldRosetteGrad)" stroke="#ffea9f" strokeWidth="1.2" strokeDasharray="3.5 1.8" />
-        <circle cx="40" cy="38" r="22" fill="none" stroke="#65490b" strokeWidth="1" strokeDasharray="2 2" />
-        <circle cx="40" cy="38" r="18" fill="url(#goldRosetteGrad)" stroke="#fff2b2" strokeWidth="0.9" />
-      </svg>
+      <img
+        src="/gold-rosette-seal.png"
+        alt="Official Gold Rosette Seal"
+        style={{
+          width: 'clamp(34px, 6.2vw, 72px)',
+          height: 'auto',
+          display: 'block',
+          filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.6))',
+        }}
+      />
     </div>
   );
 }
@@ -86,13 +76,14 @@ function UstazSignatureBlock() {
         src="/signature-ust-khidr.png"
         alt="Ust Khidr Muhammad"
         style={{
-          width: 'clamp(75px, 13vw, 148px)',
+          width: 'clamp(85px, 14vw, 155px)',
           height: 'auto',
           display: 'block',
-          margin: '0 auto 1px',
+          margin: '0 auto 2px',
+          filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.5))',
         }}
       />
-      <div style={{ fontSize: 'clamp(6.5px, 0.88vw, 11px)', color: '#ffffff', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+      <div style={{ fontSize: 'clamp(6.8px, 0.9vw, 11.5px)', color: '#ffffff', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
         UST KHIDR MUHAMMAD
       </div>
     </div>
@@ -104,15 +95,14 @@ function LogoText() {
   return (
     <div style={{ textAlign: 'center', flexShrink: 0 }}>
       <img
-        src="/logo.jpg"
+        src="/logo-aig-gold.png"
         alt="Al Ihsan Group"
         style={{
-          width: 'clamp(34px, 7.5vw, 76px)',
-          height: 'clamp(34px, 7.5vw, 76px)',
-          objectFit: 'cover',
-          borderRadius: 'clamp(6px, 1.2vw, 12px)',
+          width: 'clamp(36px, 6.8vw, 76px)',
+          height: 'auto',
           display: 'block',
           margin: '0 auto',
+          filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.5))',
         }}
       />
     </div>
@@ -258,15 +248,14 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
 
         {/* Qurban Name Holder / Participant name — gold cursive */}
         <div style={{
-          fontFamily: "'Cormorant Garamond', 'Georgia', serif",
-          fontSize: 'clamp(16px, 4.4vw, 52px)',
-          fontWeight: 600,
-          fontStyle: 'italic',
-          color: '#d4a832',
-          textShadow: '0 2px 12px rgba(212,168,50,0.3)',
-          margin: '0.06em 0 0.22em',
-          lineHeight: 1.2,
-          letterSpacing: '-0.01em',
+          fontFamily: "'Alex Brush', 'Great Vibes', 'Cormorant Garamond', cursive, serif",
+          fontSize: 'clamp(20px, 5.2vw, 56px)',
+          fontWeight: 400,
+          color: '#e8be21',
+          textShadow: '0 2px 14px rgba(232,190,33,0.35)',
+          margin: '0.04em 0 0.18em',
+          lineHeight: 1.25,
+          letterSpacing: '0.02em',
         }}>
           {holderName}
         </div>
@@ -275,12 +264,12 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
         <div style={{
           display: 'flex',
           justifyContent: 'center',
-          gap: 'clamp(8px, 2.8vw, 40px)',
-          fontSize: 'clamp(7px, 1.1vw, 13px)',
+          gap: 'clamp(10px, 3.2vw, 44px)',
+          fontSize: 'clamp(7.5px, 1.15vw, 13.5px)',
           fontWeight: 700,
           color: '#ffffff',
           letterSpacing: '0.08em',
-          marginBottom: '0.4em',
+          marginBottom: '0.45em',
           flexWrap: 'wrap',
         }}>
           <span>LOCATION : {cert.country.toUpperCase()}</span>
@@ -290,10 +279,10 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
 
         {/* Du'a */}
         <div style={{
-          fontSize: 'clamp(6.5px, 0.95vw, 12px)',
-          color: 'rgba(255,255,255,0.75)',
-          marginBottom: '0.75em',
-          fontStyle: 'italic',
+          fontSize: 'clamp(6.8px, 0.98vw, 12px)',
+          color: 'rgba(255,255,255,0.85)',
+          marginBottom: '0.85em',
+          fontStyle: 'normal',
           lineHeight: 1.55,
         }}>
           May Allah swt accept this Ibadah and reward us the best in this life and hereafter.<br />
@@ -338,10 +327,10 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
                 />
               </div>
               <div style={{ paddingBottom: 2 }}>
-                <div style={{ fontSize: 'clamp(6px, 0.85vw, 11px)', color: '#ffffff', fontWeight: 700, letterSpacing: '0.06em' }}>
+                <div style={{ fontSize: 'clamp(6.5px, 0.88vw, 11px)', color: '#ffffff', fontWeight: 700, letterSpacing: '0.06em' }}>
                   SERIAL NO:
                 </div>
-                <div style={{ fontSize: 'clamp(7px, 1vw, 12.5px)', fontWeight: 700, color: '#d4a832', fontFamily: 'monospace', letterSpacing: '0.04em' }}>
+                <div style={{ fontSize: 'clamp(7.5px, 1.05vw, 13px)', fontWeight: 700, color: '#ffffff', fontFamily: 'monospace', letterSpacing: '0.04em' }}>
                   {serialNo}
                 </div>
               </div>
@@ -370,10 +359,10 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
           >
             {/* Serial No */}
             <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: 'clamp(6px, 0.85vw, 11px)', color: '#ffffff', fontWeight: 700, letterSpacing: '0.06em' }}>
+              <div style={{ fontSize: 'clamp(6.5px, 0.88vw, 11px)', color: '#ffffff', fontWeight: 700, letterSpacing: '0.06em' }}>
                 SERIAL NO:
               </div>
-              <div style={{ fontSize: 'clamp(7px, 1vw, 13px)', fontWeight: 700, color: '#d4a832', fontFamily: 'monospace', letterSpacing: '0.05em' }}>
+              <div style={{ fontSize: 'clamp(7.5px, 1.05vw, 13px)', fontWeight: 700, color: '#ffffff', fontFamily: 'monospace', letterSpacing: '0.05em' }}>
                 {serialNo}
               </div>
             </div>
@@ -398,7 +387,7 @@ export function printCertificate(cert: Pick<Certificate, 'participant_name' | 'q
   const el = document.getElementById('certificate-print-area');
   if (!el) return false;
   const displayHolder = cert.qurban_name_holder || cert.participant_name;
-  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><title>Certificate - ${displayHolder}</title><link rel="preconnect" href="https://fonts.googleapis.com"/><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/><style>*{margin:0;padding:0;box-sizing:border-box;}body{background:#0a0a0a;}#certificate-print-area{width:297mm!important;height:210mm!important;}@page{size:A4 landscape;margin:0;}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}</style></head><body>${el.outerHTML}<script>window.onload=function(){window.print();window.close();}</script></body></html>`;
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><title>Certificate - ${displayHolder}</title><link rel="preconnect" href="https://fonts.googleapis.com"/><link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Great+Vibes&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/><style>*{margin:0;padding:0;box-sizing:border-box;}body{background:#0a0a0a;}#certificate-print-area{width:297mm!important;height:210mm!important;}@page{size:A4 landscape;margin:0;}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}</style></head><body>${el.outerHTML}<script>window.onload=function(){window.print();window.close();}</script></body></html>`;
   const w = window.open('', '_blank');
   if (!w) return false;
   w.document.write(html);
