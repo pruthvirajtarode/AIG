@@ -81,35 +81,19 @@ function GoldRosetteSeal() {
 // ── Ustaz Signature Block (both templates) ─────────────────────
 function UstazSignatureBlock() {
   return (
-    <div style={{ textAlign: 'center', flexShrink: 0, minWidth: 'clamp(90px, 16vw, 165px)' }}>
-      <svg
-        viewBox="0 0 190 58"
-        style={{ width: 'clamp(70px, 13vw, 138px)', height: 'clamp(24px, 4.4vw, 44px)', display: 'block', margin: '0 auto 3px' }}
-      >
-        <path
-          d="M 18,38 C 30,12 44,14 48,28 C 52,38 68,16 80,24 C 92,30 102,12 116,22 C 128,30 144,14 162,18 C 172,20 182,24 176,32 C 168,40 120,42 22,46"
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          opacity="0.95"
-        />
-        <path
-          d="M 64,28 Q 78,8 92,26"
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          opacity="0.85"
-        />
-      </svg>
-      <div style={{ height: 1.2, background: 'rgba(212,168,50,0.85)', width: '100%', marginBottom: 4 }} />
-      <div style={{ fontSize: 'clamp(6.5px, 0.88vw, 11px)', color: '#ffffff', fontWeight: 700, letterSpacing: '0.06em' }}>
-        USTAZ KHIDR MUHAMMAD
-      </div>
-      <div style={{ fontSize: 'clamp(5.5px, 0.7vw, 9px)', color: '#d4a832', fontWeight: 500, letterSpacing: '0.04em', marginTop: 1 }}>
-        Authorised Signatory
+    <div style={{ textAlign: 'center', flexShrink: 0, minWidth: 'clamp(90px, 16vw, 175px)' }} data-testid="certificate-signature-block">
+      <img
+        src="/signature-ust-khidr.png"
+        alt="Ust Khidr Muhammad"
+        style={{
+          width: 'clamp(75px, 13vw, 148px)',
+          height: 'auto',
+          display: 'block',
+          margin: '0 auto 1px',
+        }}
+      />
+      <div style={{ fontSize: 'clamp(6.5px, 0.88vw, 11px)', color: '#ffffff', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+        UST KHIDR MUHAMMAD
       </div>
     </div>
   );
@@ -163,6 +147,8 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
       id="certificate-print-area"
       data-template-type={templateType}
       data-service-type={cert.service_type ?? 'qurban'}
+      data-certificate-ref={cert.certificate_ref}
+      data-verification-code={cert.verification_code}
       style={{
         background: '#0a0a0a',
         width: '100%',
@@ -299,7 +285,7 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
         }}>
           <span>LOCATION : {cert.country.toUpperCase()}</span>
           <span>LIVESTOCK : {cert.animal_label.toUpperCase()}</span>
-          <span>YEAR : {cert.year}</span>
+          <span>YEAR : {cert.year.includes('1447H') ? cert.year : `${cert.year}/1447H`}</span>
         </div>
 
         {/* Du'a */}
@@ -402,17 +388,6 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
             <UstazSignatureBlock />
           </div>
         )}
-
-        {/* Official digital certificate reference & verification code */}
-        <div style={{
-          marginTop: '0.45em',
-          fontSize: 'clamp(5.5px, 0.75vw, 9px)',
-          color: 'rgba(212,168,50,0.7)',
-          fontFamily: 'monospace',
-          letterSpacing: '0.06em',
-        }}>
-          OFFICIAL DIGITAL CERTIFICATE · {cert.certificate_ref} · {cert.verification_code}
-        </div>
       </div>
     </div>
   );
