@@ -2528,4 +2528,80 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     const updatedDeliveryRecord = ctx.deliveries.find(d => d.order_ref === auSgOrder.order_ref);
     expect(updatedDeliveryRecord?.address).toBe('Blk 999 Orchard Rd #15-01, Singapore 238865');
   });
+
+  it('TEST 31: Client Autonomy Suite — Animal completion photo upload prompt, certificate photo linking, Option 1 vs Option 2 templates & Certificate Template Studio customization', () => {
+    const store = mountAppDataStore();
+    let ctx = store.getState();
+
+    // 1. Create an Indonesia Breeding Programme order
+    const indoOrder = ctx.addOrder({
+      order_ref: 'ORD-INDO-BREED-99',
+      full_name: 'Kathija Nachiar',
+      email: 'kathija@example.sg',
+      contact_number: '+65 9111 2222',
+      programme: 'Indonesia - Breeding Programme',
+      programme_country: 'Indonesia',
+      service_type: 'qurban',
+      payment_method: 'paynow',
+      quantity: 1,
+      total_amount: 342,
+      qurban_entries: [{ qurban_name_holder: 'Kathija Nachiar' }],
+    });
+
+    ctx = store.getState();
+    const animal = ctx.animals.find(a => a.order_ref === indoOrder.order_ref);
+    expect(animal).toBeDefined();
+
+    const cert = ctx.certificates.find(c => c.order_ref === indoOrder.order_ref);
+    expect(cert).toBeDefined();
+    expect(cert?.template_type).toBe('breeding_programme');
+
+    // 2. Mark animal as completed with live farm animal photo
+    const farmPhotoDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    ctx.updateAnimal(animal!.id, {
+      status: 'completed',
+      photo_url: farmPhotoDataUrl,
+    });
+
+    ctx = store.getState();
+    const updatedAnimal = ctx.animals.find(a => a.id === animal!.id);
+    expect(updatedAnimal?.status).toBe('completed');
+    expect(updatedAnimal?.photo_url).toBe(farmPhotoDataUrl);
+
+    // 3. Verify photo synced automatically to linked certificate
+    const updatedCert = ctx.certificates.find(c => c.id === cert!.id);
+    expect(updatedCert?.animal_photo_url).toBe(farmPhotoDataUrl);
+
+    // 4. Render CertificateDesign: verify live animal photo is showcased in framed inset
+    const certHtml = renderToStaticMarkup(<CertificateDesign cert={updatedCert as any} />);
+    expect(certHtml).toContain('data-template-type="breeding_programme"');
+    expect(certHtml).toContain('certificate-breeding-photo-inset');
+    expect(certHtml).toContain(farmPhotoDataUrl);
+    expect(certHtml).toContain('Kathija Nachiar');
+    expect(certHtml).toContain('LOCATION : INDONESIA');
+
+    // 5. Template Studio Customization: annual year changing & signatory
+    const customStudioHtml = renderToStaticMarkup(
+      <CertificateDesign
+        cert={updatedCert as any}
+        previewSettings={{
+          year: '2027/1448H',
+          signatoryName: 'UST KHIDR MUHAMMAD',
+        }}
+      />
+    );
+    expect(customStudioHtml).toContain('YEAR : 2027/1448H');
+    expect(customStudioHtml).toContain('UST KHIDR MUHAMMAD');
+
+    // 6. Test toggling Option 1 (Indonesia) to Option 2 (Standard)
+    ctx.updateCertificate(cert!.id, { template_type: 'standard' });
+    ctx = store.getState();
+    const standardCert = ctx.certificates.find(c => c.id === cert!.id);
+    expect(standardCert?.template_type).toBe('standard');
+
+    const standardHtml = renderToStaticMarkup(<CertificateDesign cert={standardCert as any} />);
+    expect(standardHtml).toContain('data-template-type="standard"');
+    expect(standardHtml).toContain('certificate-gold-rosette-seal');
+    expect(standardHtml).toContain('certificate-standard-bottom-border');
+  });
 });

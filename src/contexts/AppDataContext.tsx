@@ -121,6 +121,7 @@ export type AppAnimal = {
   delivery_portion?: 'full' | 'one_third' | 'two_thirds' | 'nil' | null;
   animals_per_share?: number;
   share_ratio?: string;
+  photo_url?: string | null;
 };
 
 export type AppPayment = {
@@ -754,6 +755,7 @@ function syncRelated(input: AppData, o: AppOrder, actor: Actor): AppData {
             year: String(new Date().getFullYear()),
             template_type: templateType,
             service_type: serviceType,
+            animal_photo_url: animal.photo_url || null,
           };
           d = { ...d, certificates: [newCert, ...d.certificates] };
           d = withLog(d, actor, 'certificate.created', 'certificate', ref, `Certificate ${ref} created for ${holder} (${animal.animal_ref})`);
@@ -761,8 +763,11 @@ function syncRelated(input: AppData, o: AppOrder, actor: Actor): AppData {
           const patch: Partial<AppCertificate> = {};
           if (existingCert.animal_ref !== animal.animal_ref) patch.animal_ref = animal.animal_ref;
           if (existingCert.qurban_name_holder !== holder) patch.qurban_name_holder = holder;
-          if (existingCert.template_type !== templateType) patch.template_type = templateType;
+          if (!existingCert.template_type) patch.template_type = templateType;
           if (existingCert.service_type !== serviceType) patch.service_type = serviceType;
+          if (animal.photo_url && existingCert.animal_photo_url !== animal.photo_url) {
+            patch.animal_photo_url = animal.photo_url;
+          }
           if (shouldBeGenerated && existingCert.status === 'not_generated') {
             patch.status = 'generated';
             patch.generated_at = nowIso();
@@ -802,7 +807,7 @@ function syncRelated(input: AppData, o: AppOrder, actor: Actor): AppData {
         d = withLog(d, actor, 'certificate.created', 'certificate', ref, `Certificate ${ref} created for ${o.participant}`);
       } else {
         const patch: Partial<AppCertificate> = {};
-        if (cert.template_type !== templateType) patch.template_type = templateType;
+        if (!cert.template_type) patch.template_type = templateType;
         if (cert.service_type !== serviceType) patch.service_type = serviceType;
         if (shouldBeGenerated && cert.status === 'not_generated') { patch.status = 'generated'; patch.generated_at = nowIso(); }
         if (Object.keys(patch).length) {
@@ -991,6 +996,7 @@ type AppDataContextType = AppData & {
 
   // Certificate actions
   updateCertStatus: (id: string, status: CertificateStatus) => void;
+  updateCertificate: (id: string, patch: Partial<AppCertificate>) => void;
 
   // Participant actions
   addParticipant: (p: AppParticipant) => void;
@@ -2174,13 +2180,21 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           };
         }
       }
-      // Keep certificate animal info in sync when the animal is edited
-      if (a.order_ref && (patch.animal_ref || patch.animal_type)) {
+      // Keep certificate animal info & photo in sync when the animal is edited
+      if (a.order_ref && (patch.animal_ref || patch.animal_type || patch.photo_url !== undefined)) {
         next = {
           ...next,
-          certificates: next.certificates.map(c => c.order_ref === a.order_ref && c.animal_ref === a.animal_ref
-            ? { ...c, animal_ref: updated.animal_ref, animal_type: updated.animal_type, animal_label: updated.animal_type.charAt(0).toUpperCase() + updated.animal_type.slice(1) }
-            : c),
+          certificates: next.certificates.map(c =>
+            (c.order_ref === a.order_ref && (c.animal_ref === a.animal_ref || c.animal_ref === updated.animal_ref))
+              ? {
+                  ...c,
+                  animal_ref: updated.animal_ref,
+                  animal_type: updated.animal_type,
+                  animal_label: updated.animal_type.charAt(0).toUpperCase() + updated.animal_type.slice(1),
+                  ...(patch.photo_url !== undefined ? { animal_photo_url: patch.photo_url } : {}),
+                }
+              : c,
+          ),
         };
       }
       return next;
@@ -2665,6 +2679,21 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
   }, [commit]);
 
+  const updateCertificate = useCallback((id: string, patch: Partial<AppCertificate>) => {
+    commit((d, actor) => {
+      const c = d.certificates.find(x => x.id === id);
+      if (!c) return d;
+      let next: AppData = {
+        ...d,
+        certificates: d.certificates.map(x => x.id === id ? { ...x, ...patch } : x),
+      };
+      if (patch.template_type) {
+        next = withLog(next, actor, 'certificate.template_changed', 'certificate', c.certificate_ref, `Certificate ${c.certificate_ref} template → ${patch.template_type}`);
+      }
+      return next;
+    });
+  }, [commit]);
+
   // ── Participants ──────────────────────────────────────────
   const addParticipant = useCallback((p: AppParticipant) => {
     commit((d, actor) => {
@@ -2886,7 +2915,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     addAnimal, updateAnimal, updateAnimalStatus, deleteAnimal,
     addPayment, updatePayment, verifyPayment, rejectPayment, deletePayment, recordInstallmentPayment, sendInstallmentReminder,
     updateDeliveryStatus, updateDelivery,
-    updateCertStatus,
+    updateCertStatus, updateCertificate,
     addParticipant, updateParticipant, deleteParticipant, clearAllData,
     addSupplier, updateSupplier,
     addProgramme, updateProgramme,
@@ -2898,7 +2927,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     addAnimal, updateAnimal, updateAnimalStatus, deleteAnimal,
     addPayment, updatePayment, verifyPayment, rejectPayment, deletePayment, recordInstallmentPayment, sendInstallmentReminder,
     updateDeliveryStatus, updateDelivery,
-    updateCertStatus,
+    updateCertStatus, updateCertificate,
     addParticipant, updateParticipant, deleteParticipant, clearAllData,
     addSupplier, updateSupplier,
     addProgramme, updateProgramme,

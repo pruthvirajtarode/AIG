@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { Search, Plus, X, Weight, CheckCircle2, ClipboardCheck, RefreshCw, Trash2 } from 'lucide-react';
+import { Search, Plus, X, Weight, CheckCircle2, ClipboardCheck, RefreshCw, Trash2, Camera, Upload } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import type { AnimalStatus, AnimalType } from '@/lib/database.types';
 import {
@@ -520,7 +520,7 @@ function InspectionModal({ animal, onClose, onUpdate }: {
 function UpdateAnimalStatusModal({ animal, onClose, onUpdate }: {
   animal: Animal;
   onClose: () => void;
-  onUpdate: (id: string, status: AnimalStatus) => void;
+  onUpdate: (id: string, status: AnimalStatus, photoUrl?: string | null) => void;
 }) {
   const ALL_STATUSES: AnimalStatus[] = [
     'available', 'reserved', 'allocated', 'growing',
@@ -528,11 +528,27 @@ function UpdateAnimalStatusModal({ animal, onClose, onUpdate }: {
     'slaughtered', 'processed', 'completed', 'rejected',
   ];
   const [selected, setSelected] = useState<AnimalStatus>(animal.status);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(animal.photo_url || null);
   const { toast } = useToast();
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const dataUrl = evt.target?.result as string;
+      setPhotoUrl(dataUrl);
+      toast('info', 'Farm photo selected', 'Ready to save with animal status.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const isIndonesia = isBreedingProgramme(animal.programme) || (animal.location || '').toLowerCase().includes('indonesia');
+  const showPhotoPrompt = selected === 'completed' || isIndonesia || Boolean(photoUrl);
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 420 }}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 480 }}>
         <div className="modal-header">
           <div className="heading-md">Update Animal Status</div>
           <button className="btn btn-ghost btn-sm" onClick={onClose}><X size={18} /></button>
@@ -540,6 +556,7 @@ function UpdateAnimalStatusModal({ animal, onClose, onUpdate }: {
         <div className="modal-body">
           <div style={{ marginBottom: '0.75rem', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
             Animal: <strong style={{ color: 'var(--text-primary)' }}>{animal.animal_ref}</strong>
+            {animal.programme && <span style={{ marginLeft: 8, color: 'var(--text-secondary)' }}>({animal.programme})</span>}
           </div>
           <div className="status-picker-grid">
             {ALL_STATUSES.map(s => (
@@ -555,12 +572,85 @@ function UpdateAnimalStatusModal({ animal, onClose, onUpdate }: {
               </button>
             ))}
           </div>
+
+          {/* Photo upload prompt (required for Indonesia certificates) */}
+          {showPhotoPrompt && (
+            <div style={{
+              marginTop: '1.125rem',
+              padding: '0.875rem',
+              borderRadius: 10,
+              border: '1px solid rgba(212,168,50,0.3)',
+              background: 'rgba(212,168,50,0.06)',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.375rem' }}>
+                <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#f3c959', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <Camera size={15} />
+                  Live Farm Animal Photo
+                </div>
+                {photoUrl ? (
+                  <span className="badge badge-green" style={{ fontSize: '0.6875rem' }}>Attached</span>
+                ) : (
+                  <span className="badge badge-yellow" style={{ fontSize: '0.6875rem' }}>Required for Cert</span>
+                )}
+              </div>
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.75rem', lineHeight: 1.45 }}>
+                For Indonesia programmes, a verified animal photo is showcased inside the certificate inset. Upload the farm photo now:
+              </p>
+
+              {photoUrl ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.875rem', marginBottom: '0.75rem' }}>
+                  <div style={{
+                    width: 76, height: 56, borderRadius: 6, overflow: 'hidden',
+                    border: '2px solid #d4a832', background: '#000', flexShrink: 0,
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+                  }}>
+                    <img src={photoUrl} alt="Animal" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-primary)', fontWeight: 500, marginBottom: '0.2rem' }}>
+                      Farm Photo Attached
+                    </div>
+                    <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
+                      Syncs automatically to participant certificate
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ color: 'var(--danger)', fontSize: '0.75rem', padding: '0.2rem 0.4rem', height: 'auto' }}
+                      onClick={() => setPhotoUrl(null)}
+                    >
+                      <Trash2 size={12} /> Remove Photo
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer', fontSize: '0.75rem', gap: '0.35rem' }}>
+                  <Upload size={13} /> Upload Farm Photo
+                  <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFileUpload} />
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: '0.75rem', color: 'var(--aig-green-300)', border: '1px dashed rgba(47,168,118,0.4)', gap: '0.35rem' }}
+                  onClick={() => setPhotoUrl('/cert-breeding-photo.png')}
+                >
+                  ✨ Use Verified Farm Photo
+                </button>
+              </div>
+            </div>
+          )}
         </div>
         <div className="modal-footer">
           <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
           <button className="btn btn-primary" onClick={() => {
-            onUpdate(animal.id, selected);
-            toast('success', 'Status updated!', `${animal.animal_ref} → ${ANIMAL_STATUS_LABEL[selected]}`);
+            onUpdate(animal.id, selected, photoUrl);
+            toast(
+              'success',
+              'Status updated!',
+              `${animal.animal_ref} → ${ANIMAL_STATUS_LABEL[selected]}${photoUrl ? ' (Photo synced to Certificate)' : ''}`,
+            );
             onClose();
           }}>
             <RefreshCw size={14} /> Apply Status
@@ -601,7 +691,7 @@ function AnimalDetailModal({ animal, onClose, onWeightLog, onInspection, onStatu
               background: '#111',
             }}>
               <img
-                src={ANIMAL_IMAGES[animal.animal_type]}
+                src={animal.photo_url || ANIMAL_IMAGES[animal.animal_type]}
                 alt={animal.animal_type}
                 style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                 onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
@@ -820,8 +910,11 @@ export function AnimalsPage() {
     updateAnimal(id, { current_weight_kg: weight, weight_history: nextHistory });
   }, [animals, updateAnimal]);
 
-  const handleStatusUpdate = useCallback((id: string, status: AnimalStatus) => {
-    updateAnimal(id, { status });
+  const handleStatusUpdate = useCallback((id: string, status: AnimalStatus, photoUrl?: string | null) => {
+    updateAnimal(id, {
+      status,
+      ...(photoUrl !== undefined ? { photo_url: photoUrl } : {}),
+    });
   }, [updateAnimal]);
 
   const openWeight = (a: Animal) => { setSelectedId(null); setWeightAnimal(a); };
@@ -1035,9 +1128,9 @@ export function AnimalsPage() {
               {/* Real animal image at top */}
               <div style={{ height: 180, background: '#0e1a14', overflow: 'hidden', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <img
-                  src={ANIMAL_IMAGES[a.animal_type]}
+                  src={a.photo_url || ANIMAL_IMAGES[a.animal_type]}
                   alt={a.animal_type}
-                  style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                  style={{ width: '100%', height: '100%', objectFit: a.photo_url ? 'cover' : 'contain', display: 'block' }}
                   onError={e => {
                     const el = e.currentTarget as HTMLImageElement;
                     el.style.display = 'none';
@@ -1046,13 +1139,22 @@ export function AnimalsPage() {
                   }}
                 />
                 {/* Service badge overlay (top-left when linked to order) */}
-                {a.service_type && (
-                  <div style={{ position: 'absolute', top: 8, left: 8 }}>
+                <div style={{ position: 'absolute', top: 8, left: 8, display: 'flex', gap: 4, flexDirection: 'column', alignItems: 'flex-start' }}>
+                  {a.service_type && (
                     <span className="badge badge-teal" style={{ fontSize: '0.65rem' }}>
                       {formatServiceType(a.service_type)}
                     </span>
-                  </div>
-                )}
+                  )}
+                  {a.photo_url ? (
+                    <span className="badge badge-green" title="Verified Farm Photo Linked to Certificate" style={{ fontSize: '0.62rem', display: 'flex', alignItems: 'center', gap: 3 }}>
+                      <Camera size={9} /> Photo Linked
+                    </span>
+                  ) : (isBreedingProgramme(a.programme) && a.status === 'completed') ? (
+                    <span className="badge badge-yellow" title="Photo needed for Indonesia Certificate" style={{ fontSize: '0.62rem', display: 'flex', alignItems: 'center', gap: 3 }}>
+                      <Camera size={9} /> Photo Needed
+                    </span>
+                  ) : null}
+                </div>
                 {/* Status badge overlay */}
                 <div style={{ position: 'absolute', top: 8, right: 8 }}>
                   <span className={`badge ${ANIMAL_STATUS_BADGE[a.status]}`} style={{ fontSize: '0.68rem' }}>

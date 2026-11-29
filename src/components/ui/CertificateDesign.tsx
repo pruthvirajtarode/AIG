@@ -8,6 +8,61 @@ import { ANIMAL_IMAGES } from '@/lib/animalImages';
 // - 'breeding_programme' (cert-sample-1.png): Indonesia Breeding Programme ONLY (framed animal photo inset)
 // - 'standard' (cert-sample-2.png): All other 11 programmes including Indonesia - Goat (XL) (gold rosette seal + bottom star border)
 
+export interface CertificateSettings {
+  year: string; // e.g. "2026/1447H"
+  signatoryName: string;
+  customBreedingBg: string | null;
+  customStandardBg: string | null;
+  customSignatureUrl: string | null;
+  templatePreference?: 'auto' | 'breeding_programme' | 'standard';
+}
+
+export const CERTIFICATE_SETTINGS_STORAGE_KEY = 'aigms_certificate_settings';
+
+export const DEFAULT_CERTIFICATE_SETTINGS: CertificateSettings = {
+  year: '2026/1447H',
+  signatoryName: 'UST KHIDR MUHAMMAD',
+  customBreedingBg: null,
+  customStandardBg: null,
+  customSignatureUrl: null,
+  templatePreference: 'auto',
+};
+
+export function getCertificateSettings(): CertificateSettings {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(CERTIFICATE_SETTINGS_STORAGE_KEY);
+      if (raw) {
+        return { ...DEFAULT_CERTIFICATE_SETTINGS, ...JSON.parse(raw) };
+      }
+    }
+  } catch {}
+  return DEFAULT_CERTIFICATE_SETTINGS;
+}
+
+export function saveCertificateSettings(settings: Partial<CertificateSettings>): CertificateSettings {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const current = getCertificateSettings();
+      const updated = { ...current, ...settings };
+      window.localStorage.setItem(CERTIFICATE_SETTINGS_STORAGE_KEY, JSON.stringify(updated));
+      window.dispatchEvent(new Event('aigms_certificate_settings_updated'));
+      return updated;
+    }
+  } catch {}
+  return DEFAULT_CERTIFICATE_SETTINGS;
+}
+
+export function resetCertificateSettings(): CertificateSettings {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(CERTIFICATE_SETTINGS_STORAGE_KEY);
+      window.dispatchEvent(new Event('aigms_certificate_settings_updated'));
+    }
+  } catch {}
+  return DEFAULT_CERTIFICATE_SETTINGS;
+}
+
 export type Certificate = {
   id: string;
   certificate_ref: string;
@@ -69,12 +124,18 @@ function GoldRosetteSeal() {
 }
 
 // ── Ustaz Signature Block (both templates) ─────────────────────
-function UstazSignatureBlock() {
+function UstazSignatureBlock({
+  signatoryName = 'UST KHIDR MUHAMMAD',
+  signatureUrl = null,
+}: {
+  signatoryName?: string;
+  signatureUrl?: string | null;
+} = {}) {
   return (
     <div style={{ textAlign: 'center', flexShrink: 0, minWidth: 'clamp(90px, 16vw, 175px)' }} data-testid="certificate-signature-block">
       <img
-        src="/signature-ust-khidr.png"
-        alt="Ust Khidr Muhammad"
+        src={signatureUrl || '/signature-ust-khidr.png'}
+        alt={signatoryName}
         style={{
           width: 'clamp(85px, 14vw, 155px)',
           height: 'auto',
@@ -84,7 +145,7 @@ function UstazSignatureBlock() {
         }}
       />
       <div style={{ fontSize: 'clamp(6.8px, 0.9vw, 11.5px)', color: '#ffffff', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-        UST KHIDR MUHAMMAD
+        {signatoryName}
       </div>
     </div>
   );
@@ -120,17 +181,47 @@ export function formatCertificateSerialNo(certificateRef: string, year = '2026')
 }
 
 // ── Certificate Design ─────────────────────────────────────────
-export function CertificateDesign({ cert }: { cert: Certificate }) {
-  const templateType: CertificateTemplateType =
+export function CertificateDesign({
+  cert,
+  previewSettings,
+}: {
+  cert: Certificate;
+  previewSettings?: Partial<CertificateSettings>;
+}) {
+  const [persistedSettings, setPersistedSettings] = React.useState<CertificateSettings>(() => getCertificateSettings());
+
+  React.useEffect(() => {
+    const handler = () => setPersistedSettings(getCertificateSettings());
+    if (typeof window !== 'undefined') {
+      window.addEventListener('aigms_certificate_settings_updated', handler);
+      return () => window.removeEventListener('aigms_certificate_settings_updated', handler);
+    }
+  }, []);
+
+  const settings: CertificateSettings = {
+    ...persistedSettings,
+    ...(previewSettings || {}),
+  };
+
+  let templateType: CertificateTemplateType =
     cert.template_type ?? selectCertificateTemplate(cert.programme_name, cert.programme_id);
+  if (settings.templatePreference === 'breeding_programme') templateType = 'breeding_programme';
+  else if (settings.templatePreference === 'standard') templateType = 'standard';
+
   const isBreedingTemplate = templateType === 'breeding_programme';
   const isAqiqah = cert.service_type === 'aqiqah';
   const holderName = (cert.qurban_name_holder || cert.participant_name || '').trim() || cert.participant_name;
   const serialNo = formatCertificateSerialNo(cert.certificate_ref, cert.year);
   const animalPhotoUrl =
     cert.animal_photo_url ||
+    (isBreedingTemplate ? '/cert-breeding-photo.png' : null) ||
     ANIMAL_IMAGES[cert.animal_type?.toLowerCase?.() ?? 'goat'] ||
     ANIMAL_IMAGES.goat;
+
+  const customBg = isBreedingTemplate ? settings.customBreedingBg : settings.customStandardBg;
+  const yearDisplay = settings.year
+    ? (settings.year.includes('1447H') || settings.year.includes('H') ? settings.year : `${settings.year}/1447H`)
+    : (cert.year.includes('1447H') ? cert.year : `${cert.year}/1447H`);
 
   return (
     <div
@@ -154,6 +245,22 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
         padding: '0',
       }}
     >
+      {/* ── Custom Template Background (Client Autonomy / Studio Upload) ── */}
+      {customBg && (
+        <img
+          src={customBg}
+          alt="Custom Certificate Artwork"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            pointerEvents: 'none',
+            zIndex: 0,
+          }}
+        />
+      )}
       {/* ── Top Islamic arch + geometric border ── */}
       <svg
         viewBox="0 0 900 220"
@@ -274,7 +381,7 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
         }}>
           <span>LOCATION : {cert.country.toUpperCase()}</span>
           <span>LIVESTOCK : {cert.animal_label.toUpperCase()}</span>
-          <span>YEAR : {cert.year.includes('1447H') ? cert.year : `${cert.year}/1447H`}</span>
+          <span>YEAR : {yearDisplay}</span>
         </div>
 
         {/* Du'a */}
@@ -340,7 +447,7 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
             <LogoText />
 
             {/* Right Signature */}
-            <UstazSignatureBlock />
+            <UstazSignatureBlock signatoryName={settings.signatoryName} signatureUrl={settings.customSignatureUrl} />
           </div>
         ) : (
           /* Template 2 (cert-sample-2.png): Standard Programme (All other 11 programmes incl. Indonesia Goat XL)
@@ -374,7 +481,7 @@ export function CertificateDesign({ cert }: { cert: Certificate }) {
             <GoldRosetteSeal />
 
             {/* Ustaz Signature */}
-            <UstazSignatureBlock />
+            <UstazSignatureBlock signatoryName={settings.signatoryName} signatureUrl={settings.customSignatureUrl} />
           </div>
         )}
       </div>
