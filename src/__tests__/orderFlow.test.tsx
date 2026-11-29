@@ -25,6 +25,7 @@ import {
   isPortionSupportedProgramme,
   isBreedingProgramme,
   isIndonesiaProgramme,
+  isDeliveryAddressRequired,
   normaliseEmail,
   normaliseName,
   normalisePhone,
@@ -2387,5 +2388,144 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     expect(testEmailRes.success).toBe(true);
     expect(sentEmails).toHaveLength(2);
     expect(sentEmails[1].to).toBe('info@daredevildigital.com');
+  });
+
+  it('TEST 29: Delivery Address in order section ONLY for AU to SG deliveries (persisted, synced to deliveries, hidden for non-AU-SG)', async () => {
+    // 1. Rule checks: isDeliveryAddressRequired should return true ONLY for Australia -> Singapore deliveries
+    expect(isDeliveryAddressRequired('Australia to Singapore - Lamb', 'Australia', 'full')).toBe(true);
+    expect(isDeliveryAddressRequired('Australia to Singapore - Sheep', 'Australia', 'one_third')).toBe(true);
+    expect(isDeliveryAddressRequired('Australia to Singapore - Lamb', 'Australia', 'nil')).toBe(false);
+    expect(isDeliveryAddressRequired('Australia to Palestine - Lamb', 'Palestine', 'one_third')).toBe(false);
+    expect(isDeliveryAddressRequired('Indonesia - Breeding Programme', 'Indonesia')).toBe(false);
+    expect(isDeliveryAddressRequired('Uganda - Goat', 'Uganda')).toBe(false);
+
+    // 2. Candidate validation: when requireDeliveryAddress is true, AU to SG requires delivery address
+    const auSgCandidateMissingAddress = validateOrderCandidate(
+      {
+        order_ref: 'ORD-AUSG-01',
+        full_name: 'Faris Ahmad',
+        email: 'faris@singapore.sg',
+        contact_number: '+65 9123 4567',
+        programme: 'Australia to Singapore - Lamb',
+        programme_country: 'Australia',
+        service_type: 'qurban',
+        payment_method: 'paynow',
+        delivery_portion: 'full',
+        quantity: 1,
+        total_amount: 345,
+        qurban_entries: [{ qurban_name_holder: 'Faris Ahmad', delivery_portion: 'full' }],
+      },
+      { requireDeliveryAddress: true },
+    );
+    expect(auSgCandidateMissingAddress.valid).toBe(false);
+    if (!auSgCandidateMissingAddress.valid) {
+      expect(auSgCandidateMissingAddress.error).toContain('Delivery Address (Singapore) is required');
+    }
+
+    // 3. Validation succeeds when delivery address is provided
+    const auSgCandidateValid = validateOrderCandidate(
+      {
+        order_ref: 'ORD-AUSG-01',
+        full_name: 'Faris Ahmad',
+        email: 'faris@singapore.sg',
+        contact_number: '+65 9123 4567',
+        delivery_address: 'Blk 123 Bedok Reservoir Rd #04-12, Singapore 470123',
+        programme: 'Australia to Singapore - Lamb',
+        programme_country: 'Australia',
+        service_type: 'qurban',
+        payment_method: 'paynow',
+        delivery_portion: 'full',
+        quantity: 1,
+        total_amount: 345,
+        qurban_entries: [{ qurban_name_holder: 'Faris Ahmad', delivery_portion: 'full' }],
+      },
+      { requireDeliveryAddress: true },
+    );
+    expect(auSgCandidateValid.valid).toBe(true);
+
+    // 4. Non-AU-to-SG order (e.g. Uganda) does NOT require delivery address
+    const ugandaCandidate = validateOrderCandidate(
+      {
+        order_ref: 'ORD-UG-01',
+        full_name: 'Haji Amin',
+        email: 'amin@example.sg',
+        contact_number: '+65 9876 5432',
+        programme: 'Uganda - Goat',
+        programme_country: 'Uganda',
+        service_type: 'qurban',
+        payment_method: 'paynow',
+        quantity: 1,
+        total_amount: 165,
+        qurban_entries: [{ qurban_name_holder: 'Haji Amin' }],
+      },
+      { requireDeliveryAddress: true },
+    );
+    expect(ugandaCandidate.valid).toBe(true);
+
+    // 5. Store persistence & automatic sync into AppDelivery
+    const store = mountAppDataStore();
+    let ctx = store.getState();
+
+    // Add AU to SG order with Singapore delivery address
+    const auSgOrder = ctx.addOrder({
+      order_ref: 'ORD-AUSG-DELIV',
+      full_name: 'Siti Nurhaliza',
+      email: 'siti@example.sg',
+      contact_number: '+65 9333 4444',
+      programme: 'Australia to Singapore - Lamb',
+      programme_country: 'Australia',
+      service_type: 'qurban',
+      payment_method: 'paynow',
+      delivery_portion: 'full',
+      delivery_address: 'Blk 789 Jurong West St 71 #10-45, Singapore 640789',
+      quantity: 1,
+      total_amount: 345,
+      qurban_entries: [{ qurban_name_holder: 'Siti Nurhaliza', delivery_portion: 'full' }],
+    });
+
+    ctx = store.getState();
+    const storedAuSgOrder = ctx.orders.find(o => o.id === auSgOrder.id);
+    expect(storedAuSgOrder?.delivery_address).toBe('Blk 789 Jurong West St 71 #10-45, Singapore 640789');
+
+    // Add non-AU-SG order: even if address is passed, it is strictly not set/persisted
+    const ugandaOrder = ctx.addOrder({
+      order_ref: 'ORD-UG-DELIV',
+      full_name: 'Zul bin Kasim',
+      email: 'zul@example.sg',
+      contact_number: '+65 9222 3333',
+      programme: 'Uganda - Goat',
+      programme_country: 'Uganda',
+      service_type: 'qurban',
+      payment_method: 'paynow',
+      delivery_address: 'Some SG address that should not apply',
+      quantity: 1,
+      total_amount: 165,
+      qurban_entries: [{ qurban_name_holder: 'Zul bin Kasim' }],
+    });
+
+    ctx = store.getState();
+    const storedUgandaOrder = ctx.orders.find(o => o.id === ugandaOrder.id);
+    expect(storedUgandaOrder?.delivery_address).toBeNull();
+
+    // Advance AU to SG order to delivery status
+    ctx.updateOrderStatus(auSgOrder.id, 'delivery_scheduled');
+    ctx = store.getState();
+
+    const deliveryRecord = ctx.deliveries.find(d => d.order_ref === auSgOrder.order_ref);
+    expect(deliveryRecord).toBeDefined();
+    // Delivery address was automatically populated with participant's AU to SG delivery address!
+    expect(deliveryRecord?.address).toBe('Blk 789 Jurong West St 71 #10-45, Singapore 640789');
+
+    // Edit AU to SG delivery address and verify delivery sync updates
+    ctx.updateOrder(auSgOrder.id, {
+      delivery_address: 'Blk 999 Orchard Rd #15-01, Singapore 238865',
+    });
+    ctx = store.getState();
+
+    const updatedAuSgOrder = ctx.orders.find(o => o.id === auSgOrder.id);
+    expect(updatedAuSgOrder?.delivery_address).toBe('Blk 999 Orchard Rd #15-01, Singapore 238865');
+
+    const updatedDeliveryRecord = ctx.deliveries.find(d => d.order_ref === auSgOrder.order_ref);
+    expect(updatedDeliveryRecord?.address).toBe('Blk 999 Orchard Rd #15-01, Singapore 238865');
   });
 });

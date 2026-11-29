@@ -244,6 +244,14 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
                   </div>
                 </div>
               )}
+              {isAuSg && (
+                <div className="detail-row" style={{ gridColumn: '1 / -1' }} data-testid="detail-delivery-address-row">
+                  <div className="detail-key">Delivery Address (Singapore)</div>
+                  <div className="detail-val" style={{ color: order.delivery_address ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                    {order.delivery_address || 'Not provided — click Edit Order to add Singapore delivery address'}
+                  </div>
+                </div>
+              )}
               {order.notes && (
                 <div className="detail-row" style={{ gridColumn: '1 / -1' }}>
                   <div className="detail-key">Notes</div>
@@ -595,6 +603,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
   const [numQurbans,      setNumQurbans]      = useState(1);
   const [numQurbansInput, setNumQurbansInput] = useState('1');
   const [price,           setPrice]           = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
   const [notes,           setNotes]           = useState('');
   const [initialStatus,   setInitialStatus]   = useState<OrderStatus>('pending_payment');
   const [formError,       setFormError]       = useState<string | null>(null);
@@ -605,6 +614,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
 
   const selectedProg = activeProgrammes.find(p => p.id === programmeId);
   const isIndonesia = selectedProg ? isIndonesiaProgramme(selectedProg.name, selectedProg.country) : false;
+  const isAuSg = selectedProg ? isAustraliaToSingaporeProgramme(selectedProg.name, selectedProg.country) : false;
   const isAuPal = selectedProg ? isAustraliaToPalestineProgramme(selectedProg.name, selectedProg.country) : false;
   const supportsPortions = selectedProg
     ? isPortionSupportedProgramme(selectedProg.name, selectedProg.country)
@@ -692,6 +702,10 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
     if (!nextSupportsPortions) {
       setQurbanEntries(prev => prev.map(e => ({ ...e, delivery_portion: null })));
     }
+    const nextIsAuSg = prog ? isAustraliaToSingaporeProgramme(prog.name, prog.country) : false;
+    if (!nextIsAuSg) {
+      setDeliveryAddress('');
+    }
   };
 
   const availablePaymentMethods = ORDER_PAYMENT_OPTIONS.filter(m => !m.indonesiaOnly || isIndonesia);
@@ -736,12 +750,22 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
       delivery_portion: supportsPortions ? (q.delivery_portion ?? null) : null,
     }));
 
+    const isAuSg = isAustraliaToSingaporeProgramme(prog.name, prog.country);
+    const hasDeliveredPortion = preparedEntries.some(e => e.delivery_portion !== 'nil');
+    if (isAuSg && hasDeliveredPortion && !deliveryAddress.trim()) {
+      const msg = 'Delivery Address (Singapore) is required for Australia to Singapore deliveries.';
+      setFormError(msg);
+      toast('error', 'Validation', msg);
+      return;
+    }
+
     const validation = validateOrderCandidate(
       {
         order_ref: effectiveOrderRef,
         full_name: fullName,
         email,
         contact_number: contactNumber,
+        delivery_address: isAuSg ? (deliveryAddress.trim() || null) : null,
         programme: prog.name,
         programme_id: prog.id,
         programme_country: prog.country,
@@ -780,6 +804,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
         installment_count: paymentMethod === 'installment' ? installmentCount : undefined,
         installments_paid: paymentMethod === 'installment' ? installmentsPaid : undefined,
         delivery_portion: validation.normalizedPortion,
+        delivery_address: isAuSg ? (deliveryAddress.trim() || null) : null,
         quantity: parsedQty,
         total_amount: unitPrice * parsedQty,
         currency: prog.currency ?? 'SGD',
@@ -1213,6 +1238,31 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                   />
                 </div>
 
+                {/* Delivery Address (Singapore) — ONLY for Australia to Singapore deliveries */}
+                {isAuSg && (
+                  <div className="form-group" style={{ gridColumn: '1 / -1' }} data-testid="delivery-address-group">
+                    <label className="form-label" htmlFor="order-delivery-address" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span>Delivery Address (Singapore) *</span>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--aig-green-300)', fontWeight: 500 }}>
+                        Required for AU → SG door-to-door delivery
+                      </span>
+                    </label>
+                    <textarea
+                      id="order-delivery-address"
+                      data-testid="order-delivery-address-input"
+                      className="form-input"
+                      rows={2}
+                      style={{ resize: 'vertical' }}
+                      placeholder="e.g. Blk 123 Bedok Reservoir Rd #04-12, Singapore 470123"
+                      value={deliveryAddress}
+                      onChange={e => setDeliveryAddress(e.target.value)}
+                    />
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                      Singapore residential or delivery address for carcass dispatch.
+                    </div>
+                  </div>
+                )}
+
                 {/* Notes */}
                 <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                   <label className="form-label" htmlFor="order-notes">Special Requests / Notes</label>
@@ -1379,6 +1429,7 @@ function EditOrderModal({ order, onClose, onSave }: {
   const [unitPrice, setUnitPrice] = useState(
     String(order.quantity > 0 ? Number((order.total_amount / order.quantity).toFixed(2)) : initialProg?.price_per_share ?? 0),
   );
+  const [deliveryAddress, setDeliveryAddress] = useState(order.delivery_address ?? '');
   const [notes, setNotes] = useState(order.notes ?? '');
   const [qurbanEntries, setQurbanEntries] = useState<QurbanEntry[]>(() =>
     Array.from({ length: order.quantity }, (_, i) => ({
@@ -1392,6 +1443,7 @@ function EditOrderModal({ order, onClose, onSave }: {
   const progName = selectedProg?.name ?? order.programme;
   const progCountry = selectedProg?.country ?? order.programme_country ?? '';
   const isIndonesia = isIndonesiaProgramme(progName, progCountry);
+  const isAuSg = isAustraliaToSingaporeProgramme(progName, progCountry);
   const isAuPal = isAustraliaToPalestineProgramme(progName, progCountry);
   const supportsPortions = isPortionSupportedProgramme(progName, progCountry);
 
@@ -1421,6 +1473,9 @@ function EditOrderModal({ order, onClose, onSave }: {
       }
       if (!isPortionSupportedProgramme(prog.name, prog.country)) {
         setQurbanEntries(prev => prev.map(e => ({ ...e, delivery_portion: null })));
+      }
+      if (!isAustraliaToSingaporeProgramme(prog.name, prog.country)) {
+        setDeliveryAddress('');
       }
     }
   };
@@ -1454,6 +1509,14 @@ function EditOrderModal({ order, onClose, onSave }: {
       delivery_portion: supportsPortions ? (q.delivery_portion ?? null) : null,
     }));
 
+    const hasDeliveredPortion = preparedEntries.some(e => e.delivery_portion !== 'nil');
+    if (isAuSg && hasDeliveredPortion && !deliveryAddress.trim()) {
+      const msg = 'Delivery Address (Singapore) is required for Australia to Singapore deliveries.';
+      setFormError(msg);
+      toast('error', 'Validation', msg);
+      return;
+    }
+
     try {
       const updated = onSave(order.id, {
         full_name: fullName.trim(),
@@ -1467,6 +1530,7 @@ function EditOrderModal({ order, onClose, onSave }: {
         installment_count: paymentMethod === 'installment' ? installmentCount : undefined,
         installments_paid: paymentMethod === 'installment' ? installmentsPaid : undefined,
         delivery_portion: supportsPortions ? (preparedEntries[0]?.delivery_portion ?? null) : null,
+        delivery_address: isAuSg ? (deliveryAddress.trim() || null) : null,
         quantity: parsedQty,
         total_amount: priceNum * parsedQty,
         currency: selectedProg?.currency ?? order.currency,
@@ -1751,6 +1815,31 @@ function EditOrderModal({ order, onClose, onSave }: {
                 <label className="form-label">Unit Price ({selectedProg?.currency ?? order.currency}) *</label>
                 <input className="form-input" type="number" min="0" step="0.01" value={unitPrice} onChange={e => setUnitPrice(e.target.value)} />
               </div>
+
+              {/* Delivery Address (Singapore) — ONLY for Australia to Singapore deliveries */}
+              {isAuSg && (
+                <div className="form-group" style={{ gridColumn: '1 / -1' }} data-testid="edit-delivery-address-group">
+                  <label className="form-label" htmlFor="edit-order-delivery-address" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>Delivery Address (Singapore) *</span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--aig-green-300)', fontWeight: 500 }}>
+                      Required for AU → SG door-to-door delivery
+                    </span>
+                  </label>
+                  <textarea
+                    id="edit-order-delivery-address"
+                    data-testid="edit-order-delivery-address-input"
+                    className="form-input"
+                    rows={2}
+                    style={{ resize: 'vertical' }}
+                    placeholder="e.g. Blk 123 Bedok Reservoir Rd #04-12, Singapore 470123"
+                    value={deliveryAddress}
+                    onChange={e => setDeliveryAddress(e.target.value)}
+                  />
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                    Singapore residential or delivery address for carcass dispatch.
+                  </div>
+                </div>
+              )}
 
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                 <label className="form-label">Notes</label>
@@ -2324,6 +2413,14 @@ export function OrdersPage() {
                                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>Portion to be Delivered</div>
                                 <div style={{ fontSize: '0.8125rem', color: 'var(--aig-green-300)', fontWeight: 600 }}>
                                   {portionSummary}
+                                </div>
+                              </div>
+                            )}
+                            {isAustraliaToSingaporeProgramme(o.programme, o.programme_country) && (
+                              <div>
+                                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>Delivery Address (Singapore)</div>
+                                <div style={{ fontSize: '0.8125rem', color: o.delivery_address ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                                  {o.delivery_address || 'Not provided'}
                                 </div>
                               </div>
                             )}

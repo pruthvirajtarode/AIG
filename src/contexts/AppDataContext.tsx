@@ -26,6 +26,7 @@ import {
   formatPaymentMethod,
   formatServiceType,
   getProgrammeShareMetadata,
+  isAustraliaToSingaporeProgramme,
   isBreedingProgramme,
   nextOrderRef,
   normaliseEmail,
@@ -78,6 +79,7 @@ export type AppOrder = {
   installments_paid?: number;
   installment_schedule?: InstallmentScheduleItem[];
   delivery_portion?: 'full' | 'one_third' | 'two_thirds' | 'nil' | null;
+  delivery_address?: string | null;
   quantity: number;
   number_of_qurbans?: number;
   total_amount: number;
@@ -280,6 +282,7 @@ export type NewOrderInput = {
   installment_count?: number;
   installments_paid?: number;
   delivery_portion?: 'full' | 'one_third' | 'two_thirds' | 'nil' | null;
+  delivery_address?: string | null;
   quantity: number;           // number of qurbans
   total_amount: number;
   currency?: string;
@@ -306,6 +309,7 @@ export type UpdateOrderInput = {
   installments_paid?: number;
   installment_schedule?: InstallmentScheduleItem[];
   delivery_portion?: 'full' | 'one_third' | 'two_thirds' | 'nil' | null;
+  delivery_address?: string | null;
   quantity?: number;
   total_amount?: number;
   currency?: string;
@@ -679,20 +683,28 @@ function syncRelated(input: AppData, o: AppOrder, actor: Actor): AppData {
           status: want,
           scheduled_date: today(),
           delivered_at: want === 'delivered' ? nowIso() : null,
-          address: 'Address not provided — please update',
+          address: o.delivery_address?.trim() || 'Address not provided — please update',
           driver: null,
           delivery_slot: null,
         };
         d = { ...d, deliveries: [newDelivery, ...d.deliveries] };
         d = withLog(d, actor, 'delivery.created', 'delivery', ref, `Delivery ${ref} created for order ${o.order_ref}`);
-      } else if (deliveryRank(want) > deliveryRank(del.status) || ['failed', 'returned', 'cancelled'].includes(del.status)) {
-        d = {
-          ...d,
-          deliveries: d.deliveries.map(x => x.id === del.id
-            ? { ...x, status: want, delivered_at: want === 'delivered' ? x.delivered_at ?? nowIso() : x.delivered_at }
-            : x),
-        };
-        d = withLog(d, actor, 'delivery.status_changed', 'delivery', del.delivery_ref, `Delivery ${del.delivery_ref} → ${want.replace(/_/g, ' ')}`);
+      } else {
+        const shouldChangeStatus = deliveryRank(want) > deliveryRank(del.status) || ['failed', 'returned', 'cancelled'].includes(del.status);
+        const nextStatus = shouldChangeStatus ? want : del.status;
+        const nextDeliveredAt = nextStatus === 'delivered' ? (del.delivered_at ?? nowIso()) : del.delivered_at;
+        const nextAddress = o.delivery_address?.trim() || del.address;
+        if (nextStatus !== del.status || (o.delivery_address?.trim() && del.address !== o.delivery_address.trim())) {
+          d = {
+            ...d,
+            deliveries: d.deliveries.map(x => x.id === del.id
+              ? { ...x, status: nextStatus, delivered_at: nextDeliveredAt, address: nextAddress }
+              : x),
+          };
+          if (nextStatus !== del.status) {
+            d = withLog(d, actor, 'delivery.status_changed', 'delivery', del.delivery_ref, `Delivery ${del.delivery_ref} → ${nextStatus.replace(/_/g, ' ')}`);
+          }
+        }
       }
     }
   }
@@ -1337,6 +1349,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           }
         : {}),
       delivery_portion: validation.normalizedPortion,
+      delivery_address: isAustraliaToSingaporeProgramme(canonicalProgramme, canonicalCountry)
+        ? (input.delivery_address?.trim() || null)
+        : null,
       quantity: input.quantity,
       number_of_qurbans: input.quantity,
       total_amount: input.total_amount,
@@ -1752,6 +1767,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      const nextIsAuSg = isAustraliaToSingaporeProgramme(nextProgramme, nextCountry);
+      const nextDeliveryAddress = nextIsAuSg
+        ? (patch.delivery_address !== undefined ? patch.delivery_address?.trim() || null : cur.delivery_address)
+        : null;
+
       const updatedOrder: AppOrder = {
         ...cur,
         status: nextOrderStatus,
@@ -1768,6 +1788,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         installments_paid: prevPaid,
         installment_schedule: nextInstallmentSchedule,
         delivery_portion: validation.normalizedPortion,
+        delivery_address: nextDeliveryAddress,
         quantity: nextQuantity,
         number_of_qurbans: nextQuantity,
         total_amount: nextTotal,

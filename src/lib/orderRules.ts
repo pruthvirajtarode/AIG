@@ -343,6 +343,25 @@ export function isAustraliaToSingaporeProgramme(
 }
 
 /**
+ * Returns true if an order requires a Singapore delivery address:
+ * ONLY for Australia to Singapore orders where physical delivery is taking place (portion != 'nil').
+ * Non-AU programmes and AU-to-Palestine orders do not require/display this address.
+ */
+export function isDeliveryAddressRequired(
+  programmeName: string,
+  country?: string | null,
+  deliveryPortion?: string | null,
+): boolean {
+  if (!isAustraliaToSingaporeProgramme(programmeName, country)) {
+    return false;
+  }
+  if (deliveryPortion && deliveryPortion.toLowerCase() === 'nil') {
+    return false;
+  }
+  return true;
+}
+
+/**
  * True when the selected programme is Australia -> Palestine.
  * Animals are slaughtered in Australia and distributed in Palestine,
  * with optional 1/3 or 2/3 portion delivered to Singapore per client specification.
@@ -562,6 +581,7 @@ export interface OrderValidationCandidate {
   full_name: string;
   email: string;
   contact_number: string;
+  delivery_address?: string | null;
   programme: string;
   programme_id?: string;
   programme_country?: string;
@@ -580,6 +600,7 @@ export interface OrderValidationContext {
   existingOrderRefs?: string[];
   knownProgrammes?: Array<{ id: string; name: string; country: string }>;
   allowLegacyValues?: boolean;
+  requireDeliveryAddress?: boolean;
 }
 
 export function validateOrderCandidate(
@@ -720,6 +741,17 @@ export function validateOrderCandidate(
       }
       normalizedPortions.push(dp as OrderDeliveryPortion);
     }
+
+    if (ctx.requireDeliveryAddress && isAustraliaToSingaporeProgramme(progName, resolvedCountry)) {
+      const hasDeliveredPortion = normalizedPortions.some(p => p !== 'nil');
+      if (hasDeliveredPortion && !input.delivery_address?.trim()) {
+        return {
+          valid: false,
+          error: 'Delivery Address (Singapore) is required for Australia → Singapore deliveries.',
+        };
+      }
+    }
+
     return {
       valid: true,
       normalizedPortion: normalizedPortions[0] ?? null,
