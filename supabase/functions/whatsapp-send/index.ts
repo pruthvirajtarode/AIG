@@ -105,7 +105,7 @@ async function sendEmailViaProvider(params: {
   html?: string;
 }): Promise<{ success: boolean; providerRef?: string; error?: string }> {
   const resendKey = Deno.env.get('RESEND_API_KEY');
-  const fromEmail = Deno.env.get('NOTIFICATION_EMAIL_FROM') || 'Al Ihsan Group <onboarding@resend.dev>';
+  const fromEmail = Deno.env.get('NOTIFICATION_EMAIL_FROM') || 'Al Ihsan Group <noreply@aigsuite.com>';
   const replyToEmail = Deno.env.get('NOTIFICATION_REPLY_TO') || 'alihsansg.aig@gmail.com';
   if (!resendKey) {
     return {
@@ -218,6 +218,7 @@ Deno.serve(async (req: Request) => {
   const variables: Record<string, string> = body.variables ?? body.templateParams ?? body.template_variables ?? {};
 
   // Idempotency check against aigms_notifications
+  // Ignores stale notification records from previously deleted/reset orders that reused the same order_ref
   if (idempotencyKey) {
     const { data: existingNotif } = await adminClient
       .from('aigms_notifications')
@@ -226,17 +227,36 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     if (existingNotif && ['accepted_by_provider', 'sent', 'delivered', 'read', 'fallback_completed'].includes(existingNotif.delivery_state)) {
-      return new Response(
-        JSON.stringify({
-          success: true,
-          channelUsed: existingNotif.channel_used,
-          fallbackUsed: existingNotif.fallback_used,
-          providerRef: existingNotif.provider_ref,
-          deliveryState: existingNotif.delivery_state,
-          idempotentReplay: true,
-        }),
-        { status: 200, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
-      );
+      let isStaleFromDeletedOrder = false;
+      if (orderRef && existingNotif.created_at) {
+        const { data: currentOrder } = await adminClient
+          .from('aigms_orders')
+          .select('created_at')
+          .eq('order_ref', orderRef)
+          .maybeSingle();
+        if (currentOrder?.created_at) {
+          const notifTs = new Date(existingNotif.created_at).getTime();
+          const orderTs = new Date(currentOrder.created_at).getTime();
+          // If the notification was sent more than 2 minutes BEFORE the current order was even created, it's from an old deleted order!
+          if (Number.isFinite(notifTs) && Number.isFinite(orderTs) && notifTs < orderTs - 120_000) {
+            isStaleFromDeletedOrder = true;
+          }
+        }
+      }
+
+      if (!isStaleFromDeletedOrder) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            channelUsed: existingNotif.channel_used,
+            fallbackUsed: existingNotif.fallback_used,
+            providerRef: existingNotif.provider_ref,
+            deliveryState: existingNotif.delivery_state,
+            idempotentReplay: true,
+          }),
+          { status: 200, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } },
+        );
+      }
     }
   }
 
@@ -266,6 +286,7 @@ Deno.serve(async (req: Request) => {
         fallback_used: false,
         provider_ref: emailRes.providerRef ?? null,
         error_message: emailRes.error ?? null,
+        created_at: new Date().toISOString(),
       },
       { onConflict: 'idempotency_key' },
     );
@@ -449,6 +470,7 @@ Deno.serve(async (req: Request) => {
         is_simulated: false,
         fallback_used: false,
         provider_ref: wamid,
+        created_at: new Date().toISOString(),
       },
       { onConflict: 'idempotency_key' },
     );
