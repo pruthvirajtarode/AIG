@@ -1060,10 +1060,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // ── Canonical Cloud Hydration & Realtime Sync ────────────────
   const refreshFromCloud = useCallback(async (): Promise<boolean> => {
     if (!isSupabaseConfigured) return false;
+    // Never clobber in-flight local writes while Supabase upsert is running
+    if (supabaseSyncing.current || supabaseSyncPending.current) return false;
     setIsCloudSyncing(true);
     try {
       const remote = await loadFromSupabase();
       if (!remote) return false;
+      // Re-check after async network load in case a local write started while fetching
+      if (supabaseSyncing.current || supabaseSyncPending.current) return false;
       const hasRemoteData = Object.values(remote).some((arr) => (arr as unknown[]).length > 0);
       if (hasRemoteData) {
         const merged: AppData = sanitizeOrphanRecords(ensureLiveProgrammes({

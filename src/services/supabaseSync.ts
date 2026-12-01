@@ -130,18 +130,24 @@ function normaliseBatchRows(rows: unknown[]): Record<string, unknown>[] {
 async function upsert(tableName: string, rows: unknown[]): Promise<void> {
   if (!isSupabaseConfigured || rows.length === 0) return;
   try {
-    let sanitizedRows = rows;
-    if (tableName === T.certificates) {
-      // Omit app-level programme_id to match Supabase aigms_certificates table schema
-      sanitizedRows = rows.map(r => {
-        if (!r || typeof r !== 'object') return r;
-        const { programme_id: _pid, ...rest } = r as Record<string, unknown>;
-        return rest;
-      });
+    let payload = normaliseBatchRows(rows);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { error } = await supabase.from(tableName).upsert(payload as never[], { onConflict: 'id' });
+      if (!error) return;
+      // Self-heal if a newer app field isn't yet in the PostgREST schema cache
+      const match = error.message.match(/Could not find the '([^']+)' column/);
+      if (match && match[1]) {
+        const missingCol = match[1];
+        console.warn(`[supabaseSync] stripping unknown column "${missingCol}" from ${tableName} and retrying upsert`);
+        payload = payload.map(row => {
+          const { [missingCol]: _drop, ...rest } = row;
+          return rest;
+        });
+        continue;
+      }
+      console.warn(`[supabaseSync] upsert ${tableName} error:`, error.message);
+      return;
     }
-    const payload = normaliseBatchRows(sanitizedRows);
-    const { error } = await supabase.from(tableName).upsert(payload as never[], { onConflict: 'id' });
-    if (error) console.warn(`[supabaseSync] upsert ${tableName} error:`, error.message);
   } catch (e) {
     console.warn(`[supabaseSync] upsert ${tableName} exception:`, e);
   }
