@@ -105,7 +105,8 @@ async function sendEmailViaProvider(params: {
   html?: string;
 }): Promise<{ success: boolean; providerRef?: string; error?: string }> {
   const resendKey = Deno.env.get('RESEND_API_KEY');
-  const fromEmail = Deno.env.get('NOTIFICATION_EMAIL_FROM') || 'Al Ihsan Group <noreply@alihsangroup.sg>';
+  const fromEmail = Deno.env.get('NOTIFICATION_EMAIL_FROM') || 'Al Ihsan Group <onboarding@resend.dev>';
+  const replyToEmail = Deno.env.get('NOTIFICATION_REPLY_TO') || 'alihsansg.aig@gmail.com';
   if (!resendKey) {
     return {
       success: false,
@@ -116,6 +117,7 @@ async function sendEmailViaProvider(params: {
   const emailPayload: Record<string, unknown> = {
     from: fromEmail,
     to: [params.to],
+    reply_to: replyToEmail,
     subject: params.subject,
     text: params.body,
   };

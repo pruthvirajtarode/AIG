@@ -45,7 +45,7 @@ function GeneralSettings() {
           </div>
           <div className="form-group col-span-2">
             <label className="form-label">Contact Email</label>
-            <input className="form-input" defaultValue="admin@alihsangroup.sg" type="email" />
+            <input className="form-input" defaultValue="alihsansg.aig@gmail.com" type="email" />
           </div>
         </div>
       </div>
@@ -194,7 +194,7 @@ function IntegrationsSettings() {
   const [diagTick, setDiagTick] = useState(0);
   const [isLiveMode, setIsLiveMode] = useState(() => notificationService.isLiveMode());
   const [testPhone, setTestPhone] = useState('+6588240612');
-  const [testEmail, setTestEmail] = useState('info@daredevildigital.com');
+  const [testEmail, setTestEmail] = useState('alihsansg.aig@gmail.com');
   const [sendingTest, setSendingTest] = useState(false);
   const [sendingEmailTest, setSendingEmailTest] = useState(false);
 
@@ -508,7 +508,7 @@ function IntegrationsSettings() {
               type="email"
               value={testEmail}
               onChange={e => setTestEmail(e.target.value)}
-              placeholder="admin@alihsangroup.sg"
+              placeholder="alihsansg.aig@gmail.com"
             />
           </div>
           <button
