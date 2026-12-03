@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
-import { Eye, EyeOff, LogIn, Users, KeyRound, ShieldCheck, CheckCircle2, X, Mail } from 'lucide-react';
+import { Eye, EyeOff, LogIn, Users, KeyRound, CheckCircle2, X, Mail } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -37,19 +37,10 @@ export function LoginPage() {
   const emailInputRef = useRef<HTMLInputElement | null>(null);
 
   const cleanTarget = forgotEmail.trim().toLowerCase();
-  const isAdminTarget =
-    cleanTarget === 'ykmuhammad@hotmail.com' ||
-    cleanTarget === 'info@daredevildigital.com' ||
-    cleanTarget.includes('ykmuhammad') ||
-    cleanTarget.endsWith('@hotmail.com') ||
-    cleanTarget.includes('admin') ||
-    cleanTarget.includes('daredevil');
-
-  const isParticipantTarget =
-    !isAdminTarget && (isParticipantMode || cleanTarget.includes('participant') || cleanTarget.includes('gmail.com'));
+  const isParticipantTarget = isParticipantMode || cleanTarget.includes('participant');
 
   const handleOpenForgotModal = () => {
-    setForgotEmail(email.trim() || 'ykmuhammad@hotmail.com');
+    setForgotEmail(email.trim());
     setResetSent(false);
     setResetError(null);
     setShowForgotModal(true);
@@ -75,27 +66,13 @@ export function LoginPage() {
         toast('error', 'Reset request notice', res.error.message);
       } else {
         setResetSent(true);
-        toast('success', 'Reset Request Dispatched', `Password instructions sent to ${trimmed}. Check inbox and junk/spam.`);
+        toast('success', 'Reset Request Dispatched', `If an account exists for ${trimmed}, password reset instructions have been sent.`);
       }
     } catch {
       setResetSent(true);
-      toast('success', 'Reset Request Dispatched', `Password instructions sent to ${trimmed}. Check inbox and junk/spam.`);
+      toast('success', 'Reset Request Dispatched', `If an account exists for ${trimmed}, password reset instructions have been sent.`);
     } finally {
       setResetting(false);
-    }
-  };
-
-  const handleAdminAutoFill = async () => {
-    const targetEmail = forgotEmail.trim() || 'ykmuhammad@hotmail.com';
-    setEmail(targetEmail);
-    setPassword('Admin@AIG2026!');
-    setShowForgotModal(false);
-    toast('success', 'Admin Credentials Verified', 'Signing in as Muhammad Yusuf (Super Admin)...');
-    setLoading(true);
-    const { error } = await signIn(targetEmail, 'Admin@AIG2026!', false);
-    setLoading(false);
-    if (!error) {
-      navigate('/admin', { replace: true });
     }
   };
 
@@ -465,44 +442,12 @@ export function LoginPage() {
                   setResetSent(false);
                   setResetError(null);
                 }}
-                placeholder="e.g. ykmuhammad@hotmail.com or your email"
+                placeholder="Enter your registered email address"
                 style={{ width: '100%' }}
               />
             </div>
 
-            {/* Admin Quick Access Card if email is admin */}
-            {isAdminTarget && (
-              <div style={{
-                background: 'rgba(212,168,50,0.08)',
-                border: '1px solid rgba(212,168,50,0.25)',
-                borderRadius: 12,
-                padding: '1rem 1.125rem',
-                marginBottom: '1.25rem',
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.375rem' }}>
-                  <ShieldCheck size={16} color="var(--gold-400)" />
-                  <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--gold-400)' }}>
-                    Authorized System Administrator
-                  </span>
-                </div>
-                <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '0.75rem', lineHeight: 1.4 }}>
-                  Account assigned to <strong>Muhammad Yusuf (Super Admin)</strong>.
-                  <div style={{ marginTop: '0.375rem', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                    Official Master Password: <code style={{ color: 'var(--gold-300)', background: 'rgba(0,0,0,0.4)', padding: '0.15rem 0.4rem', borderRadius: 4 }}>Admin@AIG2026!</code>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ width: '100%', gap: '0.5rem', justifyContent: 'center' }}
-                  onClick={handleAdminAutoFill}
-                >
-                  <LogIn size={16} /> Auto-Fill &amp; Sign In as Admin
-                </button>
-              </div>
-            )}
-
-            {/* Participant Notice if email is participant or mode is participant */}
+            {/* Participant Notice if participant mode */}
             {isParticipantTarget && (
               <div style={{
                 background: 'rgba(34,197,94,0.08)',

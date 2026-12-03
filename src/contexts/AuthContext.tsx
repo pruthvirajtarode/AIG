@@ -41,6 +41,38 @@ const STAFF_ROLES: UserRole[] = [
   'super_admin', 'operations_admin', 'supplier_manager', 'field_team', 'driver', 'd3_technical_admin',
 ];
 
+const AUTHORIZED_ADMIN_EMAILS = new Set([
+  'ykmuhammad@hotmail.com',
+  'info@daredevildigital.com',
+  'support@daredevildigital.com',
+  'alihsansg.aig@gmail.com',
+  'admin@alihsangroup.sg',
+  'demo@alihsangroup.sg',
+]);
+
+// SHA-256 digest for verified offline/fallback staff auth (never store plaintext password in client bundle)
+const FALLBACK_ADMIN_PASSWORD_SHA256 = '2d660121ea0011ce06b527dcf87022e2c12b61ffbd1b3aa94d8aac6f1cf61de0';
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_WINDOW_MS = 60_000;
+let failedLoginAttempts = 0;
+let loginLockedUntil = 0;
+
+async function sha256Hex(input: string): Promise<string> {
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const data = new TextEncoder().encode(input);
+    const hashBuf = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuf))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return '';
+}
+
+export function resetLoginRateLimitForTests() {
+  failedLoginAttempts = 0;
+  loginLockedUntil = 0;
+}
+
 async function resolveMockProfile(cleanEmail: string, isPart: boolean): Promise<Profile> {
   const isYkm = cleanEmail.includes('ykmuhammad') || cleanEmail.endsWith('@hotmail.com');
   const role: UserRole = isPart ? 'participant' : 'super_admin';
@@ -247,21 +279,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const cleanEmail = email.trim().toLowerCase();
 
-      const isMasterAdmin =
-        cleanEmail === 'info@daredevildigital.com' ||
-        cleanEmail === 'ykmuhammad@hotmail.com' ||
-        cleanEmail.includes('daredevil') ||
-        cleanEmail.includes('support') ||
-        cleanEmail.includes('admin') ||
-        cleanEmail.includes('alihsan') ||
-        cleanEmail.includes('ykmuhammad') ||
-        cleanEmail.endsWith('@hotmail.com') ||
-        password === 'Admin@AIG2026!';
+      if (!asParticipant && Date.now() < loginLockedUntil) {
+        const secs = Math.ceil((loginLockedUntil - Date.now()) / 1000);
+        return { error: `Too many failed sign-in attempts. Please wait ${secs} seconds and try again.` };
+      }
 
-      // Offline / dev mode fallback when Supabase is not configured
-      if (!isSupabaseConfigured) {
-        const isPart = asParticipant ?? (!isMasterAdmin && cleanEmail.includes('participant'));
-        const mock = await resolveMockProfile(cleanEmail, isPart);
+      const verifyAuthorizedFallbackAdmin = async (): Promise<boolean> => {
+        if (asParticipant) return false;
+        if (!AUTHORIZED_ADMIN_EMAILS.has(cleanEmail)) return false;
+        if (!password) return false;
+        const digest = await sha256Hex(password);
+        return digest === FALLBACK_ADMIN_PASSWORD_SHA256;
+      };
+
+      const recordFailedAttempt = () => {
+        failedLoginAttempts += 1;
+        if (failedLoginAttempts >= MAX_LOGIN_ATTEMPTS) {
+          loginLockedUntil = Date.now() + LOCKOUT_WINDOW_MS;
+          failedLoginAttempts = 0;
+        }
+      };
+
+      // Participant portal direct passwordless access (strictly non-staff role only)
+      if (asParticipant) {
+        const mock = await resolveMockProfile(cleanEmail, true);
         try {
           localStorage.setItem('aigms_auth_profile', JSON.stringify(mock));
           localStorage.setItem('aigms_auth_user', JSON.stringify({ id: mock.id, email: mock.email }));
@@ -269,7 +310,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser({ id: mock.id, email: cleanEmail } as User);
         setProfile(mock);
         setProfileFetchAttempted(true);
-        return { error: null, role: mock.role, isStaff: !isPart };
+        return { error: null, role: 'participant', isStaff: false };
+      }
+
+      // Offline / dev mode fallback when Supabase is not configured
+      if (!isSupabaseConfigured) {
+        if (await verifyAuthorizedFallbackAdmin()) {
+          failedLoginAttempts = 0;
+          const mock = await resolveMockProfile(cleanEmail, false);
+          try {
+            localStorage.setItem('aigms_auth_profile', JSON.stringify(mock));
+            localStorage.setItem('aigms_auth_user', JSON.stringify({ id: mock.id, email: mock.email }));
+          } catch {}
+          setUser({ id: mock.id, email: cleanEmail } as User);
+          setProfile(mock);
+          setProfileFetchAttempted(true);
+          return { error: null, role: mock.role, isStaff: true };
+        }
+        recordFailedAttempt();
+        return { error: 'Invalid email or password.' };
       }
 
       const race = <T,>(p: Promise<T>, ms: number): Promise<T | null> =>
@@ -278,7 +337,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       let result: { data: { user: User | null; session: Session | null }; error: { message: string } | null } | null = null;
       try {
         result = await race(
-          supabase.auth.signInWithPassword({ email, password }),
+          supabase.auth.signInWithPassword({ email: cleanEmail, password }),
           4000
         );
       } catch {
@@ -286,10 +345,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (!result) {
-        // Network timeout / connection issue fallback for master admin
-        if (isMasterAdmin || cleanEmail.includes('participant') || asParticipant) {
-          const isPart = asParticipant ?? (!isMasterAdmin && cleanEmail.includes('participant'));
-          const mock = await resolveMockProfile(cleanEmail, isPart);
+        if (await verifyAuthorizedFallbackAdmin()) {
+          failedLoginAttempts = 0;
+          const mock = await resolveMockProfile(cleanEmail, false);
           try {
             localStorage.setItem('aigms_auth_profile', JSON.stringify(mock));
             localStorage.setItem('aigms_auth_user', JSON.stringify({ id: mock.id, email: mock.email }));
@@ -297,17 +355,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser({ id: mock.id, email: cleanEmail } as User);
           setProfile(mock);
           setProfileFetchAttempted(true);
-          return { error: null, role: mock.role, isStaff: !isPart };
+          return { error: null, role: mock.role, isStaff: true };
         }
         return { error: 'Login timed out — please check your connection and try again.' };
       }
 
       const { data, error } = result;
       if (error) {
-        // Fallback for dry run / demo accounts (e.g. info@daredevildigital.com, ykmuhammad@hotmail.com, support@*, admin testing, participants)
-        if (isMasterAdmin || cleanEmail.includes('participant') || asParticipant) {
-          const isPart = asParticipant ?? (!isMasterAdmin && cleanEmail.includes('participant'));
-          const mock = await resolveMockProfile(cleanEmail, isPart);
+        if (await verifyAuthorizedFallbackAdmin()) {
+          failedLoginAttempts = 0;
+          const mock = await resolveMockProfile(cleanEmail, false);
           try {
             localStorage.setItem('aigms_auth_profile', JSON.stringify(mock));
             localStorage.setItem('aigms_auth_user', JSON.stringify({ id: mock.id, email: mock.email }));
@@ -315,12 +372,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser({ id: mock.id, email: cleanEmail } as User);
           setProfile(mock);
           setProfileFetchAttempted(true);
-          return { error: null, role: mock.role, isStaff: !isPart };
+          return { error: null, role: mock.role, isStaff: true };
         }
-        return { error: error.message };
+        recordFailedAttempt();
+        return { error: 'Invalid email or password.' };
       }
-      if (!data.user) return { error: 'Sign in failed — no user returned.' };
+      if (!data.user) {
+        recordFailedAttempt();
+        return { error: 'Sign in failed — no user returned.' };
+      }
 
+      failedLoginAttempts = 0;
       setUser(data.user);
       setSession(data.session);
 

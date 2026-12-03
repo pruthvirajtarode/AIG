@@ -529,6 +529,21 @@ class EdgeFunctionEmailProvider implements NotificationProvider {
   }
 }
 
+export function escapeHtml(raw: string | number | null | undefined): string {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function sanitizePortalUrl(rawUrl: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (/^https?:\/\//i.test(trimmed)) return escapeHtml(trimmed);
+  return 'https://www.aigsuite.com/portal';
+}
+
 export function generateOrderInvoiceEmailHtml(params: {
   participantName: string;
   orderRef: string;
@@ -539,12 +554,21 @@ export function generateOrderInvoiceEmailHtml(params: {
   serviceTypeLabel: string;
   portalUrl: string;
 }): string {
+  const safeName = escapeHtml(params.participantName);
+  const safeOrderRef = escapeHtml(params.orderRef);
+  const safeProgramme = escapeHtml(params.programme);
+  const safeQty = escapeHtml(params.quantity);
+  const safeTotal = escapeHtml(params.totalFormatted);
+  const safePayMethod = escapeHtml(params.paymentMethodLabel);
+  const safeService = escapeHtml(params.serviceTypeLabel);
+  const safePortalUrl = sanitizePortalUrl(params.portalUrl);
+
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Order Confirmation &amp; Invoice - ${params.orderRef}</title>
+  <title>Order Confirmation &amp; Invoice - ${safeOrderRef}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #0b1410; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #e2e8f0;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #0b1410; padding: 30px 15px;">
@@ -559,40 +583,40 @@ export function generateOrderInvoiceEmailHtml(params: {
           </tr>
           <tr>
             <td style="padding: 32px;">
-              <p style="margin: 0 0 16px; font-size: 16px; color: #e2e8f0;">Assalamu Alaikum <strong>${params.participantName}</strong>,</p>
+              <p style="margin: 0 0 16px; font-size: 16px; color: #e2e8f0;">Assalamu Alaikum <strong>${safeName}</strong>,</p>
               <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6; color: #cbd5e1;">
-                Thank you for your ${params.serviceTypeLabel} booking with Al Ihsan Group Singapore. Your booking details and invoice are recorded below:
+                Thank you for your ${safeService} booking with Al Ihsan Group Singapore. Your booking details and invoice are recorded below:
               </p>
               
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #16241c; border: 1px solid #243c2c; border-radius: 8px; margin-bottom: 24px;">
                 <tr>
                   <td style="padding: 16px 20px; border-bottom: 1px solid #203527;">
                     <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px;">Order Reference</div>
-                    <div style="font-size: 16px; font-weight: 700; color: #52b788; font-family: monospace;">${params.orderRef}</div>
+                    <div style="font-size: 16px; font-weight: 700; color: #52b788; font-family: monospace;">${safeOrderRef}</div>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding: 16px 20px; border-bottom: 1px solid #203527;">
                     <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px;">Programme</div>
-                    <div style="font-size: 15px; font-weight: 600; color: #e2e8f0;">${params.programme}</div>
+                    <div style="font-size: 15px; font-weight: 600; color: #e2e8f0;">${safeProgramme}</div>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding: 16px 20px; border-bottom: 1px solid #203527;">
                     <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px;">Quantity</div>
-                    <div style="font-size: 15px; color: #e2e8f0;">${params.quantity} portion(s)</div>
+                    <div style="font-size: 15px; color: #e2e8f0;">${safeQty} portion(s)</div>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding: 16px 20px; border-bottom: 1px solid #203527;">
                     <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px;">Payment Method</div>
-                    <div style="font-size: 15px; color: #e2e8f0;">${params.paymentMethodLabel}</div>
+                    <div style="font-size: 15px; color: #e2e8f0;">${safePayMethod}</div>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding: 16px 20px; background-color: #1a2c21;">
                     <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px;">Total Amount</div>
-                    <div style="font-size: 20px; font-weight: 700; color: #f3c647;">${params.totalFormatted}</div>
+                    <div style="font-size: 20px; font-weight: 700; color: #f3c647;">${safeTotal}</div>
                   </td>
                 </tr>
               </table>
@@ -600,7 +624,7 @@ export function generateOrderInvoiceEmailHtml(params: {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom: 24px;">
                 <tr>
                   <td align="center">
-                    <a href="${params.portalUrl}" target="_blank" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #2d6a4f 0%, #1b4332 100%); color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; border-radius: 8px; border: 1px solid #40916c; box-shadow: 0 4px 12px rgba(45,106,79,0.4);">
+                    <a href="${safePortalUrl}" target="_blank" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #2d6a4f 0%, #1b4332 100%); color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; border-radius: 8px; border: 1px solid #40916c; box-shadow: 0 4px 12px rgba(45,106,79,0.4);">
                       Track in Participant Portal &rarr;
                     </a>
                   </td>
@@ -637,6 +661,12 @@ export function generateCertificateReadyEmailHtml(params: {
   programme: string;
   portalCertUrl: string;
 }): string {
+  const safeName = escapeHtml(params.participantName);
+  const safeCertRef = escapeHtml(params.certificateRef);
+  const safeOrderRef = escapeHtml(params.orderRef);
+  const safeProgramme = escapeHtml(params.programme);
+  const safePortalCertUrl = sanitizePortalUrl(params.portalCertUrl);
+
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -657,7 +687,7 @@ export function generateCertificateReadyEmailHtml(params: {
           </tr>
           <tr>
             <td style="padding: 32px;">
-              <p style="margin: 0 0 16px; font-size: 16px; color: #e2e8f0;">Assalamu Alaikum <strong>${params.participantName}</strong>,</p>
+              <p style="margin: 0 0 16px; font-size: 16px; color: #e2e8f0;">Assalamu Alaikum <strong>${safeName}</strong>,</p>
               <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6; color: #cbd5e1;">
                 Alhamdulillah! Your official digital Qurban Certificate has been issued and verified by Ustaz Khidr Muhammad.
               </p>
@@ -666,13 +696,13 @@ export function generateCertificateReadyEmailHtml(params: {
                 <tr>
                   <td style="padding: 20px;">
                     <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px; margin-bottom: 4px;">Certificate Reference</div>
-                    <div style="font-size: 18px; font-weight: 700; color: #f3c647; font-family: monospace; margin-bottom: 16px;">${params.certificateRef}</div>
+                    <div style="font-size: 18px; font-weight: 700; color: #f3c647; font-family: monospace; margin-bottom: 16px;">${safeCertRef}</div>
 
                     <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px; margin-bottom: 4px;">Order Reference</div>
-                    <div style="font-size: 15px; font-weight: 600; color: #e2e8f0; font-family: monospace; margin-bottom: 16px;">${params.orderRef}</div>
+                    <div style="font-size: 15px; font-weight: 600; color: #e2e8f0; font-family: monospace; margin-bottom: 16px;">${safeOrderRef}</div>
 
                     <div style="font-size: 12px; text-transform: uppercase; color: #829285; letter-spacing: 1px; margin-bottom: 4px;">Programme</div>
-                    <div style="font-size: 15px; font-weight: 600; color: #e2e8f0;">${params.programme}</div>
+                    <div style="font-size: 15px; font-weight: 600; color: #e2e8f0;">${safeProgramme}</div>
                   </td>
                 </tr>
               </table>
@@ -680,7 +710,7 @@ export function generateCertificateReadyEmailHtml(params: {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom: 28px;">
                 <tr>
                   <td align="center">
-                    <a href="${params.portalCertUrl}" target="_blank" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #2d6a4f 0%, #1b4332 100%); color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; border-radius: 8px; border: 1px solid #40916c; box-shadow: 0 4px 12px rgba(45,106,79,0.4);">
+                    <a href="${safePortalCertUrl}" target="_blank" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, #2d6a4f 0%, #1b4332 100%); color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; border-radius: 8px; border: 1px solid #40916c; box-shadow: 0 4px 12px rgba(45,106,79,0.4);">
                       Download Certificate (PDF) &rarr;
                     </a>
                   </td>
@@ -688,7 +718,7 @@ export function generateCertificateReadyEmailHtml(params: {
               </table>
 
               <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #94a3b8; text-align: center;">
-                You can also access this anytime in your <a href="${params.portalCertUrl}" style="color: #52b788; text-decoration: underline;">Participant Portal</a> using your registered email.
+                You can also access this anytime in your <a href="${safePortalCertUrl}" style="color: #52b788; text-decoration: underline;">Participant Portal</a> using your registered email.
               </p>
             </td>
           </tr>
