@@ -105,8 +105,8 @@ async function sendEmailViaProvider(params: {
   html?: string;
 }): Promise<{ success: boolean; providerRef?: string; error?: string }> {
   const resendKey = Deno.env.get('RESEND_API_KEY');
-  const fromEmail = Deno.env.get('NOTIFICATION_EMAIL_FROM') || 'Al Ihsan Group <noreply@aigsuite.com>';
-  const replyToEmail = Deno.env.get('NOTIFICATION_REPLY_TO') || 'alihsansg.aig@gmail.com';
+  const fromEmail = Deno.env.get('NOTIFICATION_EMAIL_FROM') || 'Al Ihsan Group <notifications@aigsuite.com>';
+  const configuredReplyTo = (Deno.env.get('NOTIFICATION_REPLY_TO') || '').trim();
   if (!resendKey) {
     return {
       success: false,
@@ -117,10 +117,18 @@ async function sendEmailViaProvider(params: {
   const emailPayload: Record<string, unknown> = {
     from: fromEmail,
     to: [params.to],
-    reply_to: replyToEmail,
     subject: params.subject,
     text: params.body,
+    headers: {
+      'X-Entity-Ref-ID': crypto.randomUUID(),
+    },
   };
+  // Only set reply_to when explicitly configured on a matching domain (avoids Outlook/Hotmail cross-domain @gmail.com junk penalty)
+  const fromDomain = fromEmail.match(/@([a-z0-9.-]+)/i)?.[1]?.toLowerCase();
+  const replyDomain = configuredReplyTo.match(/@([a-z0-9.-]+)/i)?.[1]?.toLowerCase();
+  if (configuredReplyTo && fromDomain && replyDomain && fromDomain === replyDomain) {
+    emailPayload.reply_to = configuredReplyTo;
+  }
   if (params.html) {
     emailPayload.html = params.html;
   }

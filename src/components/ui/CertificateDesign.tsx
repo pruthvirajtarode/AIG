@@ -86,25 +86,6 @@ export type Certificate = {
   animal_photo_url?: string | null;
 };
 
-// ── Islamic Lantern SVG ────────────────────────────────────────
-function Lantern({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
-  return (
-    <g transform={`translate(${x},${y}) scale(${scale})`}>
-      {/* chain */}
-      <line x1="20" y1="-30" x2="20" y2="0" stroke="#d4a832" strokeWidth="1.5" />
-      {/* lantern body */}
-      <ellipse cx="20" cy="18" rx="14" ry="18" fill="#d4a832" />
-      <ellipse cx="20" cy="18" rx="10" ry="14" fill="#b8860b" opacity="0.6" />
-      {/* top cap */}
-      <path d="M10,4 Q20,-2 30,4" fill="#d4a832" stroke="#b8860b" strokeWidth="0.5"/>
-      {/* bottom tip */}
-      <path d="M14,34 Q20,42 26,34" fill="#d4a832"/>
-      {/* glow */}
-      <ellipse cx="20" cy="18" rx="6" ry="8" fill="#ffe082" opacity="0.5" />
-    </g>
-  );
-}
-
 // ── Gold Rosette Ribbon Seal (cert-sample-2.png) ───────────
 function GoldRosetteSeal() {
   return (
@@ -219,6 +200,7 @@ export function CertificateDesign({
     ANIMAL_IMAGES.goat;
 
   const customBg = isBreedingTemplate ? settings.customBreedingBg : settings.customStandardBg;
+  const activeBgImage = customBg || (isBreedingTemplate ? '/cert-bg-breeding.png' : '/cert-bg-standard.png');
   const yearDisplay = settings.year
     ? (settings.year.includes('1447H') || settings.year.includes('H') ? settings.year : `${settings.year}/1447H`)
     : (cert.year.includes('1447H') ? cert.year : `${cert.year}/1447H`);
@@ -231,9 +213,9 @@ export function CertificateDesign({
       data-certificate-ref={cert.certificate_ref}
       data-verification-code={cert.verification_code}
       style={{
-        background: '#0a0a0a',
+        background: '#000000',
         width: '100%',
-        aspectRatio: '1.414 / 1', // A4 landscape ratio
+        aspectRatio: '1.414 / 1', // A4 landscape ratio (matches official 2000x1414 client artwork 1:1)
         position: 'relative',
         overflow: 'hidden',
         fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
@@ -245,72 +227,28 @@ export function CertificateDesign({
         padding: '0',
       }}
     >
-      {/* ── Custom Template Background (Client Autonomy / Studio Upload) ── */}
-      {customBg && (
-        <img
-          src={customBg}
-          alt="Custom Certificate Artwork"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            pointerEvents: 'none',
-            zIndex: 0,
-          }}
-        />
-      )}
-      {/* ── Top Islamic arch + geometric border ── */}
-      <svg
-        viewBox="0 0 900 220"
-        style={{ position: 'absolute', top: 0, left: 0, width: '100%', pointerEvents: 'none', zIndex: 1 }}
-        preserveAspectRatio="none"
-      >
-        {/* Top left geometric pattern */}
-        <rect x="0" y="0" width="200" height="220" fill="rgba(180,140,30,0.12)" />
-        <rect x="0" y="0" width="180" height="200" fill="none" stroke="#d4a832" strokeWidth="0.5" opacity="0.4" />
-        {/* Diamond pattern tiling — left */}
-        {[0,1,2,3,4,5].map(row => [0,1,2,3].map(col => (
-          <rect key={`tl-${row}-${col}`} x={col*40+5} y={row*35+5} width="28" height="28" fill="none" stroke="#d4a832" strokeWidth="0.4" opacity="0.3" transform={`rotate(45,${col*40+19},${row*35+19})`} />
-        )))}
-        {/* Top right geometric pattern */}
-        <rect x="700" y="0" width="200" height="220" fill="rgba(180,140,30,0.12)" />
-        {[0,1,2,3,4,5].map(row => [0,1,2,3].map(col => (
-          <rect key={`tr-${row}-${col}`} x={705+col*40} y={row*35+5} width="28" height="28" fill="none" stroke="#d4a832" strokeWidth="0.4" opacity="0.3" transform={`rotate(45,${705+col*40+14},${row*35+19})`} />
-        )))}
-        {/* Black arch curve */}
-        <path d="M200,0 Q450,200 700,0" fill="#0a0a0a" />
-        {/* Gold arch border */}
-        <path d="M200,0 Q450,200 700,0" fill="none" stroke="#d4a832" strokeWidth="3" />
-        {/* Gold border lines at top */}
-        <line x1="0" y1="2" x2="900" y2="2" stroke="#d4a832" strokeWidth="1.5" opacity="0.6" />
-        <line x1="0" y1="6" x2="900" y2="6" stroke="#d4a832" strokeWidth="0.5" opacity="0.4" />
-        {/* Lanterns */}
-        <Lantern x={130} y={10} scale={1.1} />
-        <Lantern x={175} y={20} scale={0.8} />
-        <Lantern x={690} y={10} scale={1.1} />
-        <Lantern x={720} y={22} scale={0.75} />
-      </svg>
+      {/* ── Official 1:1 Client Artwork Background (or Custom Studio Upload) ── */}
+      <img
+        src={activeBgImage}
+        alt={isBreedingTemplate ? 'Al Ihsan Group Indonesia Certificate Artwork' : 'Al Ihsan Group Official Certificate Artwork'}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          pointerEvents: 'none',
+          zIndex: 0,
+        }}
+      />
 
-      {/* ── Bottom border: Ornate 8-point star geometric lattice on Standard template (cert-sample-2.png) ── */}
+      {/* Semantic marker for Standard template bottom star border (baked 1:1 into cert-bg-standard.png) */}
       {!isBreedingTemplate && (
-        <svg
-          viewBox="0 0 900 36"
+        <div
           data-testid="certificate-standard-bottom-border"
-          style={{ position: 'absolute', bottom: 0, left: 0, width: '100%', pointerEvents: 'none', zIndex: 1 }}
-          preserveAspectRatio="none"
-        >
-          <rect x="0" y="0" width="900" height="36" fill="rgba(180,140,30,0.14)" />
-          <line x1="0" y1="2" x2="900" y2="2" stroke="#d4a832" strokeWidth="1.6" opacity="0.8" />
-          <line x1="0" y1="6" x2="900" y2="6" stroke="#d4a832" strokeWidth="0.6" opacity="0.5" />
-          {[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21].map(i => (
-            <g key={i}>
-              <rect x={i*42+8} y={11} width="18" height="18" fill="none" stroke="#d4a832" strokeWidth="0.8" opacity="0.65" />
-              <rect x={i*42+8} y={11} width="18" height="18" fill="none" stroke="#d4a832" strokeWidth="0.8" opacity="0.65" transform={`rotate(45,${i*42+17},20)`} />
-            </g>
-          ))}
-        </svg>
+          aria-hidden="true"
+          style={{ position: 'absolute', bottom: 0, left: 0, width: '100%', height: '10%', pointerEvents: 'none', zIndex: 1 }}
+        />
       )}
 
       {/* ── Certificate body (fluid responsive scaling for phones → A4 print) ── */}
@@ -320,7 +258,9 @@ export function CertificateDesign({
           zIndex: 2,
           textAlign: 'center',
           width: '100%',
-          padding: 'clamp(16px, 8.5%, 80px) clamp(12px, 5.5%, 54px) clamp(10px, 3%, 26px)',
+          padding: isBreedingTemplate
+            ? 'clamp(14px, 6.2%, 62px) clamp(12px, 4.5%, 44px) clamp(8px, 2.5%, 22px)'
+            : 'clamp(14px, 6.2%, 62px) clamp(12px, 5.5%, 54px) clamp(22px, 9.5%, 90px)',
           boxSizing: 'border-box',
         }}
       >
@@ -417,10 +357,10 @@ export function CertificateDesign({
               <div
                 data-testid="certificate-breeding-photo-inset"
                 style={{
-                  width: 'clamp(58px, 12vw, 135px)',
-                  height: 'clamp(44px, 9vw, 100px)',
-                  border: '2px solid #d4a832',
-                  borderRadius: 4,
+                  width: 'clamp(66px, 14vw, 165px)',
+                  height: 'clamp(52px, 11vw, 130px)',
+                  border: '2.5px solid #d4a832',
+                  borderRadius: 10,
                   overflow: 'hidden',
                   boxShadow: '0 4px 14px rgba(0,0,0,0.65)',
                   background: '#1a1a1a',
@@ -494,7 +434,7 @@ export function printCertificate(cert: Pick<Certificate, 'participant_name' | 'q
   const el = document.getElementById('certificate-print-area');
   if (!el) return false;
   const displayHolder = cert.qurban_name_holder || cert.participant_name;
-  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><title>Certificate - ${displayHolder}</title><link rel="preconnect" href="https://fonts.googleapis.com"/><link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Great+Vibes&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/><style>*{margin:0;padding:0;box-sizing:border-box;}body{background:#0a0a0a;}#certificate-print-area{width:297mm!important;height:210mm!important;}@page{size:A4 landscape;margin:0;}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}</style></head><body>${el.outerHTML}<script>window.onload=function(){window.print();window.close();}</script></body></html>`;
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><title>Certificate - ${displayHolder}</title><link rel="preconnect" href="https://fonts.googleapis.com"/><link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Great+Vibes&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/><style>*{margin:0;padding:0;box-sizing:border-box;}body{background:#000000;}#certificate-print-area{width:297mm!important;height:210mm!important;}@page{size:A4 landscape;margin:0;}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}</style></head><body>${el.outerHTML}<script>window.onload=function(){window.print();window.close();}</script></body></html>`;
   const w = window.open('', '_blank');
   if (!w) return false;
   w.document.write(html);

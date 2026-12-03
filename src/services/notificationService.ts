@@ -615,7 +615,10 @@ export function generateOrderInvoiceEmailHtml(params: {
           <tr>
             <td style="padding: 20px 32px; background-color: #0d1612; border-top: 1px solid #1a2a1f; text-align: center;">
               <p style="margin: 0 0 6px; font-size: 12px; color: #64748b;">
-                Al Ihsan Group (AIG PTE LTD) &middot; Singapore &middot; Tel: +65 8545 6783
+                Al Ihsan Group (AIG PTE LTD) &middot; Singapore &middot; WhatsApp: +65 8545 6783
+              </p>
+              <p style="margin: 0; font-size: 11px; color: #475569;">
+                Questions? Email <a href="mailto:alihsansg.aig@gmail.com" style="color: #52b788; text-decoration: none;">alihsansg.aig@gmail.com</a> or visit <a href="https://www.aigsuite.com" style="color: #52b788; text-decoration: none;">www.aigsuite.com</a>.
               </p>
             </td>
           </tr>
@@ -692,10 +695,10 @@ export function generateCertificateReadyEmailHtml(params: {
           <tr>
             <td style="padding: 20px 32px; background-color: #0d1612; border-top: 1px solid #1a2a1f; text-align: center;">
               <p style="margin: 0 0 6px; font-size: 12px; color: #64748b;">
-                Al Ihsan Group (AIG PTE LTD) &middot; Singapore &middot; Tel: +65 8545 6783
+                Al Ihsan Group (AIG PTE LTD) &middot; Singapore &middot; WhatsApp: +65 8545 6783
               </p>
               <p style="margin: 0; font-size: 11px; color: #475569;">
-                This is an automated notification. For inquiries, reply to our official WhatsApp at +65 8545 6783.
+                For inquiries, email <a href="mailto:alihsansg.aig@gmail.com" style="color: #52b788; text-decoration: none;">alihsansg.aig@gmail.com</a> or WhatsApp +65 8545 6783.
               </p>
             </td>
           </tr>
