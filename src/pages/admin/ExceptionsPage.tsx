@@ -81,7 +81,8 @@ function ExceptionModal({
   const [editEmail, setEditEmail] = useState(linkedOrder?.email || '');
 
   const isActionable = ex.status === 'open' || ex.status === 'in_progress';
-  const showParticipantControls = isActionable && ex.category === 'Participant' && Boolean(linkedOrder);
+  const isParticipantException = ex.category === 'Participant';
+  const showParticipantControls = isParticipantException && Boolean(linkedOrder);
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -273,6 +274,22 @@ function ExceptionModal({
             </div>
           )}
 
+          {isParticipantException && !linkedOrder && (
+            <div
+              style={{
+                marginTop: '1rem',
+                padding: '0.75rem 1rem',
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px solid rgba(255,255,255,0.08)',
+                borderRadius: 8,
+                fontSize: '0.8125rem',
+                color: 'var(--text-muted)',
+              }}
+            >
+              Linked order <strong>{targetOrderRef || ex.related_entity_id}</strong> is no longer in the active Orders list (deleted or archived).
+            </div>
+          )}
+
           {isActionable ? (
             <div style={{ marginTop: '1.25rem' }}>
               <div className="form-group" style={{ marginBottom: '0.75rem' }}>
@@ -424,8 +441,27 @@ export function ExceptionsPage() {
                   </div>
                 )}
               </div>
-              <div style={{ flexShrink: 0 }}>
+              <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.45rem' }}>
                 <span className={`badge ${STATUS_BADGE[ex.status]}`}>{STATUS_LABEL[ex.status]}</span>
+                {ex.category === 'Participant' && (
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 600,
+                      color: '#f5d77a',
+                      background: 'rgba(212,168,50,0.12)',
+                      border: '1px solid rgba(212,168,50,0.35)',
+                      borderRadius: 6,
+                      padding: '0.2rem 0.5rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.3rem',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <ShieldCheck size={12} /> Manual Edit
+                  </span>
+                )}
               </div>
             </div>
           </div>
