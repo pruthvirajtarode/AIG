@@ -5,6 +5,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { normaliseEmail, normaliseName, normalisePhone, participantsMatch } from '@/lib/orderRules';
+import {
+  PORTAL_EMAIL_STORAGE_KEY,
+  PORTAL_NAME_STORAGE_KEY,
+  PORTAL_ORDER_STORAGE_KEY,
+  PORTAL_PHONE_STORAGE_KEY,
+  PORTAL_SESSION_EVENT,
+} from '@/hooks/usePortalSession';
 
 export function LoginPage() {
   const { signIn } = useAuth();
@@ -24,6 +32,8 @@ export function LoginPage() {
       : 'Sign in to Al Ihsan Group (AIGMS) to manage Qurban and Aqiqah registrations, livestock stock, payments, deliveries, and digital certificates.',
   );
 
+  const [orderName, setOrderName] = useState('');
+  const [contactNumber, setContactNumber] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [orderLookupRef, setOrderLookupRef] = useState('');
@@ -78,17 +88,146 @@ export function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
-    if (!isParticipantMode && !password) return;
+    if (!email.trim()) return;
+
+    if (isParticipantMode) {
+      const rawName = orderName.trim();
+      const rawPhone = contactNumber.trim();
+      const rawEmail = email.trim();
+      if (!rawName || !rawPhone || !rawEmail) {
+        toast('error', 'Missing order details', 'Please enter your Order Name, Contact Number, and Email Address.');
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const normName = normaliseName(rawName);
+        const normPhone = normalisePhone(rawPhone);
+        const normEmail = normaliseEmail(rawEmail);
+
+        type CachedOrder = { order_ref: string; participant: string; email?: string; contact_number?: string };
+        type CachedParticipant = { first_name?: string; last_name?: string; full_name?: string; email?: string; phone?: string; contact_number?: string; portal_access?: boolean };
+        type CachedException = { status?: string; category?: string; related_entity_id?: string; title?: string };
+
+        let localOrders: CachedOrder[] = [];
+        let localParticipants: CachedParticipant[] = [];
+        let localExceptions: CachedException[] = [];
+        try {
+          const rawCache = localStorage.getItem('aigms-data-v2');
+          if (rawCache) {
+            const parsed = JSON.parse(rawCache);
+            localOrders = Array.isArray(parsed.orders) ? parsed.orders : [];
+            localParticipants = Array.isArray(parsed.participants) ? parsed.participants : [];
+            localExceptions = Array.isArray(parsed.exceptions) ? parsed.exceptions : [];
+          }
+        } catch {}
+
+        let matchedOrd = localOrders.find(
+          o =>
+            normaliseName(o.participant) === normName &&
+            normaliseEmail(o.email) === normEmail &&
+            normalisePhone(o.contact_number) === normPhone,
+        );
+
+        if (!matchedOrd && isSupabaseConfigured) {
+          try {
+            const resOrd = await supabase
+              .from('aigms_orders')
+              .select('order_ref, participant, email, contact_number')
+              .ilike('email', normEmail);
+            const rows = (resOrd.data ?? []) as CachedOrder[];
+            matchedOrd = rows.find(
+              o =>
+                normaliseName(o.participant) === normName &&
+                normalisePhone(o.contact_number) === normPhone,
+            );
+          } catch {}
+        }
+
+        if (!matchedOrd) {
+          setLoading(false);
+          toast(
+            'error',
+            'No matching order found',
+            `No unique order matched Name "${rawName}", Contact "${rawPhone}", and Email "${rawEmail}".`,
+          );
+          return;
+        }
+
+        // If local cache is empty (e.g. fresh Incognito window), also query Supabase exceptions & participants
+        if (isSupabaseConfigured && localParticipants.length === 0) {
+          try {
+            const [resEx, resPart] = await Promise.all([
+              supabase
+                .from('aigms_exceptions')
+                .select('status, category, related_entity_id, title')
+                .eq('category', 'Participant'),
+              supabase
+                .from('aigms_participants')
+                .select('first_name, last_name, full_name, email, phone, contact_number, portal_access')
+                .ilike('email', normEmail),
+            ]);
+            if (Array.isArray(resEx.data)) localExceptions = resEx.data as CachedException[];
+            if (Array.isArray(resPart.data)) localParticipants = resPart.data as CachedParticipant[];
+          } catch {}
+        }
+
+        // Check if flagged in an open Participant Name Mismatch exception without a manually provisioned portal
+        const hasOpenMismatch = localExceptions.some(
+          ex =>
+            (ex.status === 'open' || ex.status === 'in_progress') &&
+            ex.category === 'Participant' &&
+            (ex.related_entity_id === matchedOrd!.order_ref || (ex.title || '').includes(matchedOrd!.order_ref)),
+        );
+        const hasDedicatedPortal = localParticipants.some(
+          p =>
+            p.portal_access !== false &&
+            participantsMatch({ full_name: rawName, email: rawEmail, contact_number: rawPhone }, { ...p, email: p.email || '' }),
+        );
+
+        if (hasOpenMismatch && !hasDedicatedPortal) {
+          setLoading(false);
+          toast(
+            'warning',
+            'Pending Admin Review',
+            `Order ${matchedOrd.order_ref} ("${rawName}") is pending administrator review because this email and contact number are registered under another participant name.`,
+          );
+          return;
+        }
+
+        try {
+          localStorage.setItem(PORTAL_NAME_STORAGE_KEY, matchedOrd.participant || rawName);
+          localStorage.setItem(PORTAL_PHONE_STORAGE_KEY, matchedOrd.contact_number || rawPhone);
+          localStorage.setItem(PORTAL_EMAIL_STORAGE_KEY, normEmail);
+          localStorage.removeItem(PORTAL_ORDER_STORAGE_KEY);
+          window.dispatchEvent(new CustomEvent(PORTAL_SESSION_EVENT));
+        } catch {}
+
+        const { error } = await signIn(rawEmail, 'participant-portal-access', true);
+        setLoading(false);
+        if (error) {
+          toast('error', 'Sign in failed', error);
+        } else {
+          toast('success', `Welcome, ${matchedOrd.participant || rawName}!`, 'Your unique order portal is ready.');
+          const targetPath = (location.state as { from?: { pathname?: string } })?.from?.pathname || '/portal';
+          navigate(targetPath, { replace: true });
+        }
+      } catch {
+        setLoading(false);
+        toast('error', 'Sign in error', 'Unable to verify your order right now. Please try again.');
+      }
+      return;
+    }
+
+    if (!password) return;
     setLoading(true);
-    const effectivePass = password || 'participant-portal-access';
-    const { error, isStaff: staffUser } = await signIn(email, effectivePass, isParticipantMode);
+    const { error, isStaff: staffUser } = await signIn(email, password, false);
     setLoading(false);
     if (error) {
       toast('error', 'Sign in failed', error);
     } else {
-      toast('success', isParticipantMode ? 'Welcome to your Participant Portal!' : 'Welcome back!');
-      const targetPath = (location.state as { from?: { pathname?: string } })?.from?.pathname || (isParticipantMode || !staffUser ? '/portal' : '/admin');
+      toast('success', 'Welcome back!');
+      const targetPath = (location.state as { from?: { pathname?: string } })?.from?.pathname || (!staffUser ? '/portal' : '/admin');
       navigate(targetPath, { replace: true });
     }
   };
@@ -251,16 +390,50 @@ export function LoginPage() {
         )}
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.125rem' }}>
+          {isParticipantMode && (
+            <>
+              <div className="form-group">
+                <label className="form-label" htmlFor="login-order-name">
+                  Order Name *
+                </label>
+                <input
+                  id="login-order-name"
+                  type="text"
+                  className="form-input"
+                  placeholder="Full name as entered on your order (e.g. Hussain)"
+                  value={orderName}
+                  onChange={e => setOrderName(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="login-contact-number">
+                  Contact Number *
+                </label>
+                <input
+                  id="login-contact-number"
+                  type="tel"
+                  className="form-input"
+                  placeholder="e.g. +65 8824 0612 or 88240612"
+                  value={contactNumber}
+                  onChange={e => setContactNumber(e.target.value)}
+                  required
+                />
+              </div>
+            </>
+          )}
+
           <div className="form-group">
             <label className="form-label" htmlFor="login-email">
-              {isParticipantMode ? 'Registered Email Address' : 'Email address'}
+              {isParticipantMode ? 'Email Address *' : 'Email address'}
             </label>
             <input
               ref={emailInputRef}
               id="login-email"
               type="email"
               className="form-input"
-              placeholder={isParticipantMode ? "your-registered-email@gmail.com" : "you@alihsangroup.sg"}
+              placeholder={isParticipantMode ? 'e.g. info@daredevildigital.com' : 'you@alihsangroup.sg'}
               value={email}
               onChange={e => setEmail(e.target.value)}
               autoComplete="email"
@@ -268,55 +441,59 @@ export function LoginPage() {
             />
           </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="login-password">
-              Password {isParticipantMode && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>(Optional for registered participants)</span>}
-            </label>
-            <div style={{ position: 'relative' }}>
-              <input
-                id="login-password"
-                type={showPass ? 'text' : 'password'}
-                className="form-input"
-                placeholder={isParticipantMode ? "Enter password or leave blank" : "••••••••"}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                autoComplete="current-password"
-                style={{ paddingRight: '2.75rem' }}
-                required={!isParticipantMode}
-              />
+          {!isParticipantMode && (
+            <div className="form-group">
+              <label className="form-label" htmlFor="login-password">
+                Password
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  id="login-password"
+                  type={showPass ? 'text' : 'password'}
+                  className="form-input"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  style={{ paddingRight: '2.75rem' }}
+                  required
+                />
+                <button
+                  type="button"
+                  aria-label={showPass ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPass(s => !s)}
+                  style={{
+                    position: 'absolute', right: '0.75rem', top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none', border: 'none',
+                    color: 'var(--text-muted)', cursor: 'pointer',
+                    padding: '0.25rem',
+                  }}
+                >
+                  {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!isParticipantMode && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button
                 type="button"
-                aria-label={showPass ? 'Hide password' : 'Show password'}
-                onClick={() => setShowPass(s => !s)}
+                onClick={handleOpenForgotModal}
                 style={{
-                  position: 'absolute', right: '0.75rem', top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none', border: 'none',
-                  color: 'var(--text-muted)', cursor: 'pointer',
-                  padding: '0.25rem',
+                  fontSize: '0.8125rem',
+                  color: 'var(--gold-400)',
+                  background: 'none',
+                  border: 'none',
+                  padding: '0.25rem 0',
+                  cursor: 'pointer',
                 }}
               >
-                {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                Forgot password?
               </button>
             </div>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button
-              type="button"
-              onClick={handleOpenForgotModal}
-              style={{
-                fontSize: '0.8125rem',
-                color: 'var(--gold-400)',
-                background: 'none',
-                border: 'none',
-                padding: '0.25rem 0',
-                cursor: 'pointer',
-              }}
-            >
-              Forgot password?
-            </button>
-          </div>
+          )}
 
           {/* Gold-styled submit button matching client brand */}
           <button
