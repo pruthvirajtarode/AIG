@@ -109,7 +109,7 @@ export function PortalOrdersPage() {
         programme: o.programme,
         service_type: formatServiceType(o.service_type ?? 'qurban'),
         payment_method: formatPaymentMethod(o.payment_method ?? 'paynow'),
-        delivery_portion: portionSummary !== '—' ? portionSummary : null,
+        delivery_portion: portionSummary !== '-' ? portionSummary : null,
         supports_weight_timeline: supportsWeightTimeline,
         certificate_ready: hasReadyCert || o.status === 'certificate_generated' || o.status === 'completed',
         animal_type: animalType,

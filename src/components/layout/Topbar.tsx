@@ -244,7 +244,7 @@ export function Topbar({ title, onMenuClick }: TopbarProps) {
 
   return (
     <header className="topbar">
-      {/* Hamburger menu — only visible on mobile */}
+      {/* Hamburger menu - only visible on mobile */}
       <button
         type="button"
         className="hamburger-btn"
@@ -360,7 +360,7 @@ export function Topbar({ title, onMenuClick }: TopbarProps) {
             </div>
             {liveNotifications.length === 0 ? (
               <div style={{ padding: '1rem 0.75rem', fontSize: '0.8125rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-                All caught up — no pending alerts
+                All caught up - no pending alerts
               </div>
             ) : (
               liveNotifications.map(n => (

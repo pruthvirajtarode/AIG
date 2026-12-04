@@ -112,7 +112,7 @@ function ParticipantModal({ participant, orders, onClose, onSave, onSendInvite, 
           {!isNew && orders && orders.length > 0 && (
             <div style={{ marginTop: '1.5rem' }}>
               <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--aig-green-400)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.625rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <ShoppingCart size={11} /> Linked Orders — {orders.length}
+                <ShoppingCart size={11} /> Linked Orders - {orders.length}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: 220, overflowY: 'auto' }}>
                 {orders.map(o => (
@@ -161,7 +161,7 @@ function ParticipantModal({ participant, orders, onClose, onSave, onSendInvite, 
             }}>
               <ShieldCheck size={16} color="var(--success)" />
               <span style={{ fontSize: '0.8125rem', color: 'var(--success)', fontWeight: 500 }}>
-                Portal access active — participant can log in at aigsuite.com/login?mode=participant
+                Portal access active - participant can log in at aigsuite.com/login?mode=participant
               </span>
             </div>
           )}
@@ -401,7 +401,7 @@ export function ParticipantsPage() {
                       <div style={{ color: 'var(--text-muted)' }}>{p.phone}</div>
                     </div>
                   </td>
-                  <td style={{ color: 'var(--text-muted)', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{p.ic_number || '—'}</td>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{p.ic_number || '-'}</td>
                   <td style={{ color: 'var(--text-secondary)', textAlign: 'center' }}>{p.orders_count}</td>
                   <td style={{ fontWeight: 600 }}>SGD {p.total_spent.toLocaleString()}</td>
                   <td>

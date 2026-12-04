@@ -160,7 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return mock;
     }
 
-    // Set up an abort timer — after AUTH_TIMEOUT_MS, just stop waiting
+    // Set up an abort timer - after AUTH_TIMEOUT_MS, just stop waiting
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; }, AUTH_TIMEOUT_MS);
     let result: Profile | null = null;
@@ -187,7 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfile(rowResp.data);
         result = rowResp.data;
       } else if (!timedOut) {
-        console.warn('Profile fetch failed — running without profile data');
+        console.warn('Profile fetch failed - running without profile data');
       }
       return result;
     } catch (e) {
@@ -209,7 +209,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // Overall timeout: if auth takes >5s, unblock the UI anyway
     const hardTimeout = setTimeout(() => {
-      console.warn('Auth timed out — unblocking UI');
+      console.warn('Auth timed out - unblocking UI');
       setIsLoading(false);
       setProfileFetchAttempted(true);
     }, 5000);
@@ -357,7 +357,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setProfileFetchAttempted(true);
           return { error: null, role: mock.role, isStaff: true };
         }
-        return { error: 'Login timed out — please check your connection and try again.' };
+        return { error: 'Login timed out - please check your connection and try again.' };
       }
 
       const { data, error } = result;
@@ -379,7 +379,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       if (!data.user) {
         recordFailedAttempt();
-        return { error: 'Sign in failed — no user returned.' };
+        return { error: 'Sign in failed - no user returned.' };
       }
 
       failedLoginAttempts = 0;
@@ -420,7 +420,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }),
         10000
       );
-      if (!result) return { error: 'Sign up timed out — please try again.' };
+      if (!result) return { error: 'Sign up timed out - please try again.' };
       if (result.error) return { error: result.error.message };
       return { error: null };
     } catch (e: unknown) {

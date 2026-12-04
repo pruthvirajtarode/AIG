@@ -201,7 +201,7 @@ export function DashboardPage() {
   // ── Export Report: real CSV download ───────────────────────
   const handleExport = useCallback(() => {
     const rows: (string | number)[][] = [
-      ['Al Ihsan Group — Qurban & Aqiqah Season 2026 (1447H) Dashboard Report'],
+      ['Al Ihsan Group - Qurban & Aqiqah Season 2026 (1447H) Dashboard Report'],
       ['Generated', new Date().toLocaleString()],
       [],
       ['SUMMARY'],
@@ -232,8 +232,8 @@ export function DashboardPage() {
         return [
           o.order_ref,
           o.participant,
-          o.contact_number || '—',
-          o.email || '—',
+          o.contact_number || '-',
+          o.email || '-',
           o.programme,
           formatServiceType(o.service_type ?? 'qurban'),
           o.quantity,
@@ -250,9 +250,9 @@ export function DashboardPage() {
       ['Animal Code', 'Order Ref', 'Qurban Name Holder', 'Programme', 'Service Type', 'Delivery Portion', 'Animal Type', 'Location', 'Status'],
       ...animals.map(a => [
         a.animal_code || a.animal_ref,
-        a.order_ref || '—',
-        a.qurban_name_holder || '—',
-        a.programme || '—',
+        a.order_ref || '-',
+        a.qurban_name_holder || '-',
+        a.programme || '-',
         formatServiceType(a.service_type ?? 'qurban'),
         formatDeliveryPortion(a.delivery_portion),
         a.animal_type,

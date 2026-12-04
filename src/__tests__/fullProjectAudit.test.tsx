@@ -11,7 +11,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { CertificateDesign, type Certificate } from '@/components/ui/CertificateDesign';
 import { computePageSeoMeta, SITE_URL } from '@/hooks/usePageTitle';
 
-// Pages — Auth, Admin (12), Portal (4)
+// Pages - Auth, Admin (12), Portal (4)
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { DashboardPage } from '@/pages/admin/DashboardPage';
 import { OrdersPage } from '@/pages/admin/OrdersPage';
@@ -94,7 +94,7 @@ function mountStore() {
   return { getState: read, renderAt };
 }
 
-describe('AIGMS Full Project Audit — Functional Completeness, Mobile Responsiveness & SEO', () => {
+describe('AIGMS Full Project Audit - Functional Completeness, Mobile Responsiveness & SEO', () => {
   beforeEach(() => {
     Object.defineProperty(globalThis, 'localStorage', {
       value: new MemoryStorage(),
@@ -253,7 +253,7 @@ describe('AIGMS Full Project Audit — Functional Completeness, Mobile Responsiv
     // 5. Reschedule & complete delivery
     getState().updateDelivery(delivery!.id, {
       scheduled_date: '2026-05-29',
-      delivery_slot: '10am – 1pm',
+      delivery_slot: '10am - 1pm',
       driver: 'Ridzuan',
       address: '12 Tampines Ave 4, Singapore',
     });
@@ -343,6 +343,24 @@ describe('AIGMS Full Project Audit — Functional Completeness, Mobile Responsiv
     const publicLoginMeta = computePageSeoMeta('/login', 'Sign In');
     expect(publicLoginMeta.canonicalUrl).toBe(`${SITE_URL}/login`);
     expect(publicLoginMeta.robots).toContain('index, follow');
+    expect(publicLoginMeta.fullTitle).not.toMatch(/[\u2014\u2013]/);
+
+    // Zero AI typographic em-dashes or en-dashes anywhere in index.html or src/
+    expect(indexHtml).not.toMatch(/[\u2014\u2013]/);
+    const scanDirs = [path.join(ROOT_DIR, 'src'), path.join(ROOT_DIR, 'supabase/functions')];
+    const checkNoAiDashes = (dir: string) => {
+      if (!fs.existsSync(dir)) return;
+      for (const entry of fs.readdirSync(dir)) {
+        const full = path.join(dir, entry);
+        if (fs.statSync(full).isDirectory()) {
+          checkNoAiDashes(full);
+        } else if (/\.(ts|tsx|css|html|json)$/.test(entry)) {
+          const content = fs.readFileSync(full, 'utf8');
+          expect(content, `${full} contains em-dash or en-dash`).not.toMatch(/[\u2014\u2013]/);
+        }
+      }
+    };
+    scanDirs.forEach(checkNoAiDashes);
 
     const privateAdminMeta = computePageSeoMeta('/admin/orders', 'Orders');
     expect(privateAdminMeta.canonicalUrl).toBe(`${SITE_URL}/admin/orders`);

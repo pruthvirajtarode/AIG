@@ -266,7 +266,7 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
       ),
     ).toBe(true);
 
-    // Existing participant reused — ZERO duplicate participant!
+    // Existing participant reused - ZERO duplicate participant!
     expect(next.participants).toHaveLength(1);
     expect(secondOrder.participant_id).toBe(firstOrder.participant_id);
     expect(next.orders).toHaveLength(2);
@@ -1114,7 +1114,7 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     expect(afterNonBreedingUpdate.weight_history).toEqual([]);
   });
 
-  it('TEST 15: WhatsApp production hardening — E.164 normalization, approved Utility Templates, retry, duplicate suppression, HMAC webhook & Settings diagnostics', async () => {
+  it('TEST 15: WhatsApp production hardening - E.164 normalization, approved Utility Templates, retry, duplicate suppression, HMAC webhook & Settings diagnostics', async () => {
     notificationService.resetProviders();
     notificationService.resetState();
 
@@ -1970,7 +1970,7 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
 
     // 5. Verify DeliveriesPage segmentation: AU - SG Deliveries vs All Other Regions
     const deliveriesHtml = store.renderScreen(<DeliveriesPage />);
-    expect(deliveriesHtml).toContain('AU – SG Deliveries');
+    expect(deliveriesHtml).toContain('AU - SG Deliveries');
     expect(deliveriesHtml).toContain('Total Deliveries');
     expect(deliveriesHtml).toContain('All Other Regions');
     expect(deliveriesHtml).toContain('Active / Scheduled');
@@ -2042,10 +2042,10 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     const deliveriesHtml = store.renderScreen(<DeliveriesPage />);
 
     // Segmentation tabs & cards present
-    expect(deliveriesHtml).toContain('AU – Palestine Deliveries');
+    expect(deliveriesHtml).toContain('AU - Palestine Deliveries');
     expect(deliveriesHtml).toContain('Other AU Regions');
     expect(deliveriesHtml).toContain('All Other Regions');
-    expect(deliveriesHtml).toContain('AU – SG Deliveries');
+    expect(deliveriesHtml).toContain('AU - SG Deliveries');
 
     // AU - Palestine delivery rendering
     expect(deliveriesHtml).toContain('ORD-10077');
@@ -2159,12 +2159,12 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     ctx = store.getState();
     ctx.updateProgramme({
       ...lambProg,
-      approx_weight_label: 'Approx. 20–24 kg (Updated in Management)',
+      approx_weight_label: 'Approx. 20-24 kg (Updated in Management)',
     });
 
     // Verify weight is updated on the linked animal
     const animalAfter = store.getState().animals.find(a => a.order_ref === 'ORD-WEIGHT-TEST')!;
-    expect(animalAfter.approx_weight).toBe('Approx. 20–24 kg (Updated in Management)');
+    expect(animalAfter.approx_weight).toBe('Approx. 20-24 kg (Updated in Management)');
 
     // 3. Verify PaymentsPage renders discrete review and status filter tabs
     const paymentsHtml = store.renderScreen(<PaymentsPage />);
@@ -2174,7 +2174,7 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     expect(paymentsHtml).toContain('Live Payments');
   });
 
-  it('TEST 27: Client Feedback Suite — Card payments, Breeding pricing ($342 vs $360), Au-Palestine portion rules, soft duplicate participant linking & payment proof updates', () => {
+  it('TEST 27: Client Feedback Suite - Card payments, Breeding pricing ($342 vs $360), Au-Palestine portion rules, soft duplicate participant linking & payment proof updates', () => {
     const store = mountAppDataStore();
     let ctx = store.getState();
 
@@ -2535,7 +2535,7 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     expect(updatedDeliveryRecord?.address).toBe('Blk 999 Orchard Rd #15-01, Singapore 238865');
   });
 
-  it('TEST 31: Client Autonomy Suite — Animal completion photo upload prompt, certificate photo linking, Option 1 vs Option 2 templates & Certificate Template Studio customization', () => {
+  it('TEST 31: Client Autonomy Suite - Animal completion photo upload prompt, certificate photo linking, Option 1 vs Option 2 templates & Certificate Template Studio customization', () => {
     const store = mountAppDataStore();
     let ctx = store.getState();
 
@@ -2611,7 +2611,7 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     expect(standardHtml).toContain('certificate-standard-bottom-border');
   });
 
-  it('TEST 32: Client Rule — Order-unique portal identity, no auto-portal on matching email + phone with different name (Hussain vs Sara), and full Admin manual exception authority', () => {
+  it('TEST 32: Client Rule - Order-unique portal identity, no auto-portal on matching email + phone with different name (Hussain vs Sara), and full Admin manual exception authority', () => {
     const store = mountAppDataStore();
     let ctx = store.getState();
 

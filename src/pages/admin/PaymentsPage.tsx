@@ -172,7 +172,7 @@ function PaymentDetailModal({ payment, linkedOrder, onClose, onVerify, onReject,
                   ] : []),
                   ['Amount', formatCurrency(payment.amount, payment.currency)],
                   ['Method', formatPaymentMethod(payment.method) + (payment.method === 'installment' && payment.installment_count ? ` (${payment.installments_paid ?? 0}/${payment.installment_count} paid)` : '')],
-                  ['Bank', payment.bank || '—'],
+                  ['Bank', payment.bank || '-'],
                   ['Status', STATUS_LABEL[payment.status]],
                 ].map(([k, v]) => (
                   <div key={k} className="detail-row">
@@ -186,9 +186,9 @@ function PaymentDetailModal({ payment, linkedOrder, onClose, onVerify, onReject,
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.75rem' }}>Timeline</div>
               <div className="detail-list">
                 {[
-                  ['Submitted', payment.submitted_at ? formatDateTime(payment.submitted_at) : '—'],
-                  ['Verified', payment.verified_at ? formatDateTime(payment.verified_at) : '—'],
-                  ['Notes', payment.notes || '—'],
+                  ['Submitted', payment.submitted_at ? formatDateTime(payment.submitted_at) : '-'],
+                  ['Verified', payment.verified_at ? formatDateTime(payment.verified_at) : '-'],
+                  ['Notes', payment.notes || '-'],
                   ...(payment.rejection_reason ? [['Rejection Reason', payment.rejection_reason]] : []),
                 ].map(([k, v]) => (
                   <div key={k} className="detail-row">
@@ -471,7 +471,7 @@ export function PaymentsPage() {
             title="Click to view and review payment needing attention"
           >
             <Clock size={16} color="var(--warning)" />
-            <span style={{ fontSize: '0.875rem', color: 'var(--warning)', fontWeight: 600 }}>{pendingReview} awaiting review — click to review</span>
+            <span style={{ fontSize: '0.875rem', color: 'var(--warning)', fontWeight: 600 }}>{pendingReview} awaiting review - click to review</span>
           </button>
         )}
       </div>
@@ -616,7 +616,7 @@ export function PaymentsPage() {
                     <span className={`badge ${STATUS_COLOR[p.status]}`}>{STATUS_LABEL[p.status]}</span>
                   </td>
                   <td style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>
-                    {p.submitted_at ? formatDate(p.submitted_at) : '—'}
+                    {p.submitted_at ? formatDate(p.submitted_at) : '-'}
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: '0.375rem', justifyContent: 'flex-end', alignItems: 'center' }}>

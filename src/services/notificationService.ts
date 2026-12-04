@@ -1,5 +1,5 @@
 // ============================================================
-// Notification Service — Production-Ready Server-Side Adapter,
+// Notification Service - Production-Ready Server-Side Adapter,
 // Honest Integration-Status Model, Approved WhatsApp Template
 // Registry, Webhook Status Tracking & Automatic Email Fallback
 // ============================================================
@@ -900,7 +900,7 @@ class NotificationService {
     const whatsappStatusLabel =
       whatsappConnectionStatus === 'connected'
         ? 'Connected (Meta Cloud API)'
-        : 'Setup Required — Sandbox Mode (Not Connected to Meta Cloud API)';
+        : 'Setup Required - Sandbox Mode (Not Connected to Meta Cloud API)';
 
     const approvedCount = new Set(
       Object.values(WHATSAPP_TEMPLATE_REGISTRY).map(t => t.metaTemplateName),
@@ -1339,7 +1339,7 @@ class NotificationService {
       const emailResult = await this.sendEmail({
         ...payload,
         idempotencyKey: payload.idempotencyKey ? `${payload.idempotencyKey}:fallback` : undefined,
-        subject: payload.subject || 'Al Ihsan Group — Qurban Notification',
+        subject: payload.subject || 'Al Ihsan Group - Qurban Notification',
       });
       if (emailResult.success) {
         const fallbackRes: NotificationResult = {
@@ -1418,7 +1418,7 @@ class NotificationService {
         },
         eventType: log.eventType,
         orderRef: log.orderRef,
-        subject: log.subject || `Al Ihsan Group — Notification (${log.orderRef || 'Update'})`,
+        subject: log.subject || `Al Ihsan Group - Notification (${log.orderRef || 'Update'})`,
         body: log.body,
         idempotencyKey: log.idempotencyKey ? `${log.idempotencyKey}:webhook-fallback` : undefined,
       });
@@ -1440,7 +1440,7 @@ class NotificationService {
   }
 
   /**
-   * Confirmed Rule 1 — Order Confirmation & Invoice:
+   * Confirmed Rule 1 - Order Confirmation & Invoice:
    * - Formal Order Confirmation & Invoice is sent ONCE to Email (`alreadySentEmail` / `idempotencyKey` guard).
    * - `confirmation_email_sent_at` must ONLY be stamped when `emailTrulySubmitted` is true (non-simulated provider acceptance),
    *   never merely because an order was created or a mock provider ran.
@@ -1476,7 +1476,7 @@ class NotificationService {
         orderRef: params.orderRef,
         idempotencyKey: invoiceIdempotencyKey,
         templateId: 'order.confirmation_invoice_once',
-        subject: `Al Ihsan Group — Order Confirmation & Invoice (${params.orderRef})`,
+        subject: `Al Ihsan Group - Order Confirmation & Invoice (${params.orderRef})`,
         body:
           `Assalamu Alaikum ${params.recipient.name},\n\n` +
           `Thank you for your ${params.serviceTypeLabel} registration with Al Ihsan Group.\n\n` +
@@ -1520,7 +1520,7 @@ class NotificationService {
         total_formatted: params.totalFormatted,
         portal_url: portalOrdersUrl,
       },
-      subject: `Al Ihsan Group — Order ${params.orderRef} Received`,
+      subject: `Al Ihsan Group - Order ${params.orderRef} Received`,
       body:
         `Assalamu Alaikum ${params.recipient.name}, your ${params.serviceTypeLabel} order ${params.orderRef} (${params.programme}, Qty: ${params.quantity}, ${params.totalFormatted}) has been recorded. ` +
         `Your official Order Confirmation & Invoice has been sent to your email. Portal: ${portalOrdersUrl}`,
@@ -1534,7 +1534,7 @@ class NotificationService {
         orderRef: params.orderRef,
         idempotencyKey: invoiceIdempotencyKey,
         templateId: 'order.created_fallback',
-        subject: `Al Ihsan Group — Order ${params.orderRef} Confirmation`,
+        subject: `Al Ihsan Group - Order ${params.orderRef} Confirmation`,
         body: `Assalamu Alaikum ${params.recipient.name}, your order ${params.orderRef} (${params.programme}) has been recorded. Portal: ${portalOrdersUrl}`,
       });
       emailSent = fallback.success;
@@ -1554,7 +1554,7 @@ class NotificationService {
   }
 
   /**
-   * Confirmed Rule 2 — Payment Updates (Submitted / Verified / Rejected) — WhatsApp primary, Email fallback.
+   * Confirmed Rule 2 - Payment Updates (Submitted / Verified / Rejected) - WhatsApp primary, Email fallback.
    */
   async notifyPaymentUpdate(params: {
     recipient: { name: string; email?: string; phone?: string };
@@ -1593,13 +1593,13 @@ class NotificationService {
         reason: params.reason || 'Verification required',
         portal_url: portalOrdersUrl,
       },
-      subject: `Al Ihsan Group — Payment Update (${params.orderRef})`,
+      subject: `Al Ihsan Group - Payment Update (${params.orderRef})`,
       body: `Assalamu Alaikum ${params.recipient.name}, ${statusText} View details: ${portalOrdersUrl}`,
     });
   }
 
   /**
-   * Confirmed Rule 3 — Qurban & Delivery Lifecycle Status Updates (WhatsApp primary, Email fallback).
+   * Confirmed Rule 3 - Qurban & Delivery Lifecycle Status Updates (WhatsApp primary, Email fallback).
    * Maps specific milestones (Animal Allocated, Qurban Completed, Delivery Scheduled, Out for Delivery, Delivered)
    * to their dedicated approved utility templates.
    */
@@ -1635,7 +1635,7 @@ class NotificationService {
         scheduled_date: params.scheduledDate || 'Scheduled',
         portal_url: portalOrdersUrl,
       },
-      subject: `Al Ihsan Group — Order ${params.orderRef}: ${params.statusLabel}`,
+      subject: `Al Ihsan Group - Order ${params.orderRef}: ${params.statusLabel}`,
       body:
         `Assalamu Alaikum ${params.recipient.name}, update for Order ${params.orderRef} (${params.programme}): ` +
         `status is now "${params.statusLabel}". Track in your portal: ${portalOrdersUrl}`,
@@ -1643,7 +1643,7 @@ class NotificationService {
   }
 
   /**
-   * Indonesia Breeding Programme — Weight Update Notification (WhatsApp primary, Email fallback).
+   * Indonesia Breeding Programme - Weight Update Notification (WhatsApp primary, Email fallback).
    */
   async notifyBreedingWeightUpdate(params: {
     recipient: { name: string; email?: string; phone?: string };
@@ -1667,7 +1667,7 @@ class NotificationService {
         weight_kg: String(params.weightKg),
         portal_url: portalOrdersUrl,
       },
-      subject: `Al Ihsan Group — Breeding Weight Update (${params.animalCode})`,
+      subject: `Al Ihsan Group - Breeding Weight Update (${params.animalCode})`,
       body:
         `Assalamu Alaikum ${params.recipient.name}, weight update for your Indonesia Breeding Programme animal ` +
         `${params.animalCode} (${params.qurbanHolder}, Order ${params.orderRef}): current weight is now ${params.weightKg} kg. ` +
@@ -1676,7 +1676,7 @@ class NotificationService {
   }
 
   /**
-   * Confirmed Rule 4 — Certificate-Ready Notification:
+   * Confirmed Rule 4 - Certificate-Ready Notification:
    * Dual Notification:
    * 1. Official Certificate Email dispatched to registered email (with PDF download button in HTML).
    * 2. WhatsApp notification dispatched with Meta-approved utility template (+65 8545 6783).
@@ -1704,7 +1704,7 @@ class NotificationService {
         eventType: 'certificate.ready',
         orderRef: params.orderRef,
         idempotencyKey: `cert-ready-email:${params.certificateRef}`,
-        subject: `Al Ihsan Group — Qurban Certificate Ready (${params.certificateRef} · ${params.orderRef})`,
+        subject: `Al Ihsan Group - Qurban Certificate Ready (${params.certificateRef} · ${params.orderRef})`,
         body:
           `Assalamu Alaikum ${params.recipient.name},\n\n` +
           `Alhamdulillah! Your official Qurban Digital Certificate (${params.certificateRef}) for Order ${params.orderRef} (${params.programme}) is now ready.\n\n` +
@@ -1728,7 +1728,7 @@ class NotificationService {
         programme: params.programme,
         portal_url: portalCertUrl,
       },
-      subject: `Al Ihsan Group — Qurban Certificate Ready (${params.orderRef})`,
+      subject: `Al Ihsan Group - Qurban Certificate Ready (${params.orderRef})`,
       body:
         `Assalamu Alaikum ${params.recipient.name}, Alhamdulillah! Your Qurban Certificate (${params.certificateRef}) ` +
         `for Order ${params.orderRef} (${params.programme}) is now ready. ` +
@@ -1764,7 +1764,7 @@ class NotificationService {
         eventType: 'certificate.ready',
         orderRef: params.orderRef,
         idempotencyKey: `cert-ready-fallback:${params.certificateRef}`,
-        subject: `Al Ihsan Group — Qurban Certificate Ready (${params.orderRef})`,
+        subject: `Al Ihsan Group - Qurban Certificate Ready (${params.orderRef})`,
         body:
           `Assalamu Alaikum ${params.recipient.name}, Alhamdulillah! Your Qurban Certificate (${params.certificateRef}) ` +
           `for Order ${params.orderRef} (${params.programme}) is now ready.\n\n` +
@@ -1797,7 +1797,7 @@ class NotificationService {
       },
       eventType: 'order.confirmation',
       orderRef: 'ORD-TEST-EMAIL',
-      subject: 'Al Ihsan Group — Direct Email Delivery Test',
+      subject: 'Al Ihsan Group - Direct Email Delivery Test',
       body:
         `Assalamu Alaikum ${params.recipientName},\n\n` +
         `This is a verified test email from Al Ihsan Group (AIGMS).\n\n` +
@@ -1832,7 +1832,7 @@ class NotificationService {
         total_formatted: 'SGD 0',
         portal_url: `${this.portalBaseUrl}/portal`,
       },
-      subject: 'Al Ihsan Group — AIGMS Diagnostic Test Notification',
+      subject: 'Al Ihsan Group - AIGMS Diagnostic Test Notification',
       body: `Assalamu Alaikum ${params.recipientName}, this is a controlled diagnostic test from AIGMS (${OFFICIAL_WHATSAPP_DISPLAY}).`,
     });
   }
@@ -1871,7 +1871,7 @@ class NotificationService {
         due_date: dueLabel,
         portal_url: portalOrdersUrl,
       },
-      subject: `Al Ihsan Group — Installment ${params.nextInstallmentNumber}/${params.totalCount} Reminder (${params.orderRef})`,
+      subject: `Al Ihsan Group - Installment ${params.nextInstallmentNumber}/${params.totalCount} Reminder (${params.orderRef})`,
       body:
         `Assalamu Alaikum ${params.recipient.name}, reminder for your ${params.programme} order ${params.orderRef}: ` +
         `${params.paidCount} of ${params.totalCount} installment(s) paid (${remaining} remaining). ` +
@@ -1889,7 +1889,7 @@ class NotificationService {
       orderRef: params.orderRef,
       subject: `[Admin Alert] Installment Reminder Dispatched (${params.orderRef})`,
       body:
-        `[Admin Notification — Installment Reminder Dispatched]\n` +
+        `[Admin Notification - Installment Reminder Dispatched]\n` +
         `Order Ref: ${params.orderRef}\n` +
         `Participant: ${params.recipient.name} (${params.recipient.phone || 'No phone'})\n` +
         `Programme: ${params.programme}\n` +

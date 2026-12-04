@@ -99,7 +99,7 @@ export function LoginPage() {
       <div className="auth-left">
         <div style={{ position: 'relative', zIndex: 1, textAlign: 'center', maxWidth: 520 }}>
 
-          {/* Company Logo — large and prominent */}
+          {/* Company Logo - large and prominent */}
           <div style={{
             width: 200, height: 200,
             borderRadius: 24,
@@ -149,7 +149,7 @@ export function LoginPage() {
             animal tracking, payments, deliveries and digital certificates.
           </p>
 
-          {/* Feature pills — gold themed */}
+          {/* Feature pills - gold themed */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.625rem', justifyContent: 'center' }}>
             {['Qurban', 'Aqiqah', 'Payment Verification', 'Animal Tracking', 'Certificates', 'Delivery Tracking'].map(f => (
               <span key={f} style={{

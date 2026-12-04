@@ -293,7 +293,7 @@ export function CertificateDesign({
           entrusted to them in performing the {isAqiqah ? 'Aqiqah' : 'Qurban'} ritual for
         </div>
 
-        {/* Qurban Name Holder / Participant name — gold cursive */}
+        {/* Qurban Name Holder / Participant name - gold cursive */}
         <div style={{
           fontFamily: "'Alex Brush', 'Great Vibes', 'Cormorant Garamond', cursive, serif",
           fontSize: 'clamp(20px, 5.2vw, 56px)',
@@ -369,7 +369,7 @@ export function CertificateDesign({
               >
                 <img
                   src={animalPhotoUrl}
-                  alt={`${cert.animal_label} — ${holderName}`}
+                  alt={`${cert.animal_label} - ${holderName}`}
                   style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                 />
               </div>

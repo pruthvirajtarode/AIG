@@ -9,7 +9,7 @@ interface AnimalPhotoProps {
   style?: React.CSSProperties;
 }
 
-/** Square, rounded realistic animal photo — use instead of emoji icons. */
+/** Square, rounded realistic animal photo - use instead of emoji icons. */
 export function AnimalPhoto({ type, size = 48, radius = 12, style }: AnimalPhotoProps) {
   return (
     <img

@@ -76,7 +76,7 @@ function DeliveryModal({ delivery, onClose, onUpdateStatus, onUpdate, orders, an
     if (isAuPs) {
       return 'NIL (Palestine)';
     }
-    return isAuOrigin ? 'Full' : '—';
+    return isAuOrigin ? 'Full' : '-';
   })();
 
   const saveDetails = (thenSchedule: boolean) => {
@@ -141,7 +141,7 @@ function DeliveryModal({ delivery, onClose, onUpdateStatus, onUpdate, orders, an
               <div style={{ padding: '0.625rem 0.875rem', background: 'var(--surface-700)', borderRadius: 8, marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.8125rem' }}>
                 <div>
                   <span style={{ color: 'var(--text-muted)' }}>Programme: </span>
-                  <span style={{ fontWeight: 500 }}>{linkedOrder?.programme || '—'}</span>
+                  <span style={{ fontWeight: 500 }}>{linkedOrder?.programme || '-'}</span>
                 </div>
                 <div>
                   <span style={{ color: 'var(--text-muted)' }}>{isAuOrigin ? 'AU Factored Portion: ' : 'Distribution: '}</span>
@@ -157,7 +157,7 @@ function DeliveryModal({ delivery, onClose, onUpdateStatus, onUpdate, orders, an
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="delivery-slot">Time Slot</label>
-                  <input id="delivery-slot" className="form-input" placeholder="e.g. 9am – 12pm" value={slot} onChange={e => setSlot(e.target.value)} />
+                  <input id="delivery-slot" className="form-input" placeholder="e.g. 9am - 12pm" value={slot} onChange={e => setSlot(e.target.value)} />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="delivery-driver">Driver</label>
@@ -178,9 +178,9 @@ function DeliveryModal({ delivery, onClose, onUpdateStatus, onUpdate, orders, an
               <div className="detail-list">
                 {([
                   ['Recipient', delivery.participant],
-                  ['Phone', delivery.contact_phone || '—'],
+                  ['Phone', delivery.contact_phone || '-'],
                   ['Order Ref', delivery.order_ref],
-                  ['Programme', linkedOrder?.programme || '—'],
+                  ['Programme', linkedOrder?.programme || '-'],
                   [
                     'Route & Region',
                     isAuSg
@@ -197,10 +197,10 @@ function DeliveryModal({ delivery, onClose, onUpdateStatus, onUpdate, orders, an
                       ? portionLabel
                       : 'Non-AU (Local Distribution · No portion required)',
                   ],
-                  ['Driver', delivery.driver || '—'],
-                  ['Slot', delivery.delivery_slot || '—'],
-                  ['Scheduled', delivery.scheduled_date ? formatDate(delivery.scheduled_date) : '—'],
-                  ['Delivered', delivery.delivered_at ? formatDate(delivery.delivered_at) : '—'],
+                  ['Driver', delivery.driver || '-'],
+                  ['Slot', delivery.delivery_slot || '-'],
+                  ['Scheduled', delivery.scheduled_date ? formatDate(delivery.scheduled_date) : '-'],
+                  ['Delivered', delivery.delivered_at ? formatDate(delivery.delivered_at) : '-'],
                 ] as [string, string][]).map(([k, v]) => (
                   <div key={k} className="detail-row">
                     <div className="detail-key">{k}</div>
@@ -236,7 +236,7 @@ function DeliveryModal({ delivery, onClose, onUpdateStatus, onUpdate, orders, an
           {delivery.status === 'out_for_delivery' && (
             <>
               <button className="btn btn-danger" style={{ gap: '0.5rem' }}
-                onClick={() => { onUpdateStatus(delivery.id, 'failed'); toast('warning', 'Delivery failed', `${delivery.delivery_ref} marked as failed — exception raised`); onClose(); }}>
+                onClick={() => { onUpdateStatus(delivery.id, 'failed'); toast('warning', 'Delivery failed', `${delivery.delivery_ref} marked as failed - exception raised`); onClose(); }}>
                 <XCircle size={15} /> Mark Failed
               </button>
               <button className="btn btn-primary" style={{ gap: '0.5rem' }}
@@ -311,7 +311,7 @@ export function DeliveriesPage() {
     if (isPal) {
       return 'NIL (Palestine)';
     }
-    return '—';
+    return '-';
   };
 
   const updateStatus = (id: string, status: DeliveryStatus) => {
@@ -377,7 +377,7 @@ export function DeliveriesPage() {
             onClick={() => {
               setStatusFilter('pending');
               const n = liveDeliveries.filter(d => d.status === 'pending').length;
-              toast('info', 'Schedule Delivery', n ? `${n} deliver${n === 1 ? 'y needs' : 'ies need'} scheduling — click one to set date, driver and address` : 'No pending deliveries. Deliveries are created automatically when an order reaches "Delivery Scheduled".');
+              toast('info', 'Schedule Delivery', n ? `${n} deliver${n === 1 ? 'y needs' : 'ies need'} scheduling - click one to set date, driver and address` : 'No pending deliveries. Deliveries are created automatically when an order reaches "Delivery Scheduled".');
             }}>
             <Calendar size={14} />
             Schedule Delivery
@@ -389,7 +389,7 @@ export function DeliveriesPage() {
       <div className="stats-grid" style={{ marginBottom: '1.25rem' }}>
         {[
           {
-            label: 'AU – SG Deliveries',
+            label: 'AU - SG Deliveries',
             value: String(auSgDeliveries.length),
             sub: 'Australia to Singapore meat delivery',
             color: 'var(--aig-green-400)',
@@ -397,7 +397,7 @@ export function DeliveriesPage() {
             isActive: regionFilter === 'au_sg',
           },
           {
-            label: 'AU – Palestine Deliveries',
+            label: 'AU - Palestine Deliveries',
             value: String(auPsDeliveries.length),
             sub: 'Australia origin · Palestine & SG portion',
             color: '#c4b5fd',
@@ -475,14 +475,14 @@ export function DeliveriesPage() {
           className={`btn btn-sm ${regionFilter === 'au_sg' ? 'btn-primary' : 'btn-secondary'}`}
           onClick={() => setRegionFilter('au_sg')}
         >
-          AU – SG Deliveries ({auSgDeliveries.length})
+          AU - SG Deliveries ({auSgDeliveries.length})
         </button>
         <button
           type="button"
           className={`btn btn-sm ${regionFilter === 'au_ps' ? 'btn-primary' : 'btn-secondary'}`}
           onClick={() => setRegionFilter('au_ps')}
         >
-          AU – Palestine Deliveries ({auPsDeliveries.length})
+          AU - Palestine Deliveries ({auPsDeliveries.length})
         </button>
         <button
           type="button"
@@ -597,7 +597,7 @@ export function DeliveriesPage() {
                         )}
                       </div>
                       {isAuOrigin ? (
-                        portionStr !== '—' && (
+                        portionStr !== '-' && (
                           <div style={{ fontSize: '0.72rem', color: isAuPs ? '#c4b5fd' : 'var(--gold-400)', marginTop: 2, fontWeight: 500 }}>
                             Portion: {portionStr}
                           </div>
@@ -608,9 +608,9 @@ export function DeliveriesPage() {
                         </div>
                       )}
                     </td>
-                    <td style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>{d.driver || '—'}</td>
+                    <td style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>{d.driver || '-'}</td>
                     <td style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>
-                      {d.scheduled_date ? formatDate(d.scheduled_date) : '—'}
+                      {d.scheduled_date ? formatDate(d.scheduled_date) : '-'}
                       {d.delivery_slot && <div style={{ fontSize: '0.7rem' }}>{d.delivery_slot}</div>}
                     </td>
                     <td><span className={`badge ${DELIVERY_STATUS_BADGE[d.status]}`}>{DELIVERY_STATUS_LABEL[d.status]}</span></td>

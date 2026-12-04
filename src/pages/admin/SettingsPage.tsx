@@ -30,9 +30,9 @@ function GeneralSettings() {
           <div className="form-group">
             <label className="form-label">Default Currency</label>
             <select className="form-input form-select" defaultValue="SGD">
-              <option value="SGD">SGD — Singapore Dollar</option>
-              <option value="MYR">MYR — Malaysian Ringgit</option>
-              <option value="USD">USD — US Dollar</option>
+              <option value="SGD">SGD - Singapore Dollar</option>
+              <option value="MYR">MYR - Malaysian Ringgit</option>
+              <option value="USD">USD - US Dollar</option>
             </select>
           </div>
           <div className="form-group">
@@ -80,7 +80,7 @@ function GeneralSettings() {
 
 function NotificationSettings() {
   const channels = [
-    { name: `WhatsApp Business (Primary — ${OFFICIAL_WHATSAPP_DISPLAY})`, key: 'whatsapp', enabled: true, desc: 'Primary communication channel via Meta WhatsApp Cloud API' },
+    { name: `WhatsApp Business (Primary - ${OFFICIAL_WHATSAPP_DISPLAY})`, key: 'whatsapp', enabled: true, desc: 'Primary communication channel via Meta WhatsApp Cloud API' },
     { name: 'Email (Order Invoices + Certificates + Fallback)', key: 'email', enabled: true, desc: 'Dispatches Order Confirmation Invoices & Certificate-Ready PDF links directly to Email, and serves as automatic fallback for status updates' },
     { name: 'Participant Portal (In-App + PDF Certificate Download)', key: 'in_app', enabled: true, desc: 'Participants view progress and download PDF Qurban Certificates directly from the portal' },
     { name: 'SMS', key: 'sms', enabled: false, desc: 'Disabled' },
@@ -439,7 +439,7 @@ function IntegrationsSettings() {
       <div className="card">
         <div className="heading-md" style={{ marginBottom: '0.35rem' }}>Meta WhatsApp Cloud API Endpoint Configuration</div>
         <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-          Official Al Ihsan Group WhatsApp Business sender (<strong>{OFFICIAL_WHATSAPP_DISPLAY}</strong>). Permanent System User Access Tokens and App Secrets are never stored in browser state — set them via <code>supabase secrets set</code> for <code>whatsapp-send</code> and <code>whatsapp-webhook</code>.
+          Official Al Ihsan Group WhatsApp Business sender (<strong>{OFFICIAL_WHATSAPP_DISPLAY}</strong>). Permanent System User Access Tokens and App Secrets are never stored in browser state - set them via <code>supabase secrets set</code> for <code>whatsapp-send</code> and <code>whatsapp-webhook</code>.
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }} className="settings-grid-2">
           <div className="form-group">
@@ -465,8 +465,8 @@ function IntegrationsSettings() {
           <div className="form-group">
             <label className="form-label">Onboarding Architecture</label>
             <select className="form-input form-select" defaultValue="coexistence">
-              <option value="coexistence">Option A — Meta Coexistence (Keep WhatsApp Business App on +65 8545 6783 + Cloud API)</option>
-              <option value="cloud_only">Option B — Dedicated Meta WhatsApp Cloud API Migration</option>
+              <option value="coexistence">Option A - Meta Coexistence (Keep WhatsApp Business App on +65 8545 6783 + Cloud API)</option>
+              <option value="cloud_only">Option B - Dedicated Meta WhatsApp Cloud API Migration</option>
             </select>
           </div>
           <div className="form-group">

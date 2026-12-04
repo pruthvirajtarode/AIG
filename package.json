@@ -2,7 +2,7 @@
   "name": "aigms",
   "private": true,
   "version": "1.0.0",
-  "description": "Al Ihsan Group — Qurban Management System (AIGMS). Built by Daredevil Digital (D3).",
+  "description": "Al Ihsan Group - Qurban Management System (AIGMS). Built by Daredevil Digital (D3).",
   "type": "module",
   "scripts": {
     "dev": "vite",

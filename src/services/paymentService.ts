@@ -1,5 +1,5 @@
 // ============================================================
-// Payment Service — Provider Adapter Architecture
+// Payment Service - Provider Adapter Architecture
 // Strictly separates:
 //   1. Payment Initiation (initiate)
 //   2. Manual Proof Submission (submitProof)

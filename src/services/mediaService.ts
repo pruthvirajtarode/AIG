@@ -1,5 +1,5 @@
 // ============================================================
-// Media / Storage Service — Cloudflare R2 Server-Signed Adapter
+// Media / Storage Service - Cloudflare R2 Server-Signed Adapter
 //
 // SECURITY RULES (Phase 8):
 // 1. Never expose R2_ACCESS_KEY_ID or R2_SECRET_ACCESS_KEY in browser VITE_* variables.

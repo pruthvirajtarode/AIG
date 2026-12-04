@@ -82,7 +82,7 @@ function ProgrammeModal({ programme, onClose }: { programme?: AppProgramme; onCl
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div className="form-group">
               <label className="form-label">Programme Name *</label>
-              <input className="form-input" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Cow Share — Somalia" autoFocus />
+              <input className="form-input" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Cow Share - Somalia" autoFocus />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }} className="settings-grid-2">
               <div className="form-group">
@@ -131,13 +131,13 @@ function ProgrammeModal({ programme, onClose }: { programme?: AppProgramme; onCl
                   className="form-input"
                   value={approxWeight}
                   onChange={e => setApproxWeight(e.target.value)}
-                  placeholder="e.g. Approx. 25–30 kg"
+                  placeholder="e.g. Approx. 25-30 kg"
                 />
               </div>
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', cursor: 'pointer' }}>
               <input type="checkbox" checked={supportsWeightTimeline} onChange={e => setSupportsWeightTimeline(e.target.checked)} />
-              Enable Weight Update Timeline (Breeding Programme — shows monthly weight updates instead of static approx. weight only)
+              Enable Weight Update Timeline (Breeding Programme - shows monthly weight updates instead of static approx. weight only)
             </label>
             <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', cursor: 'pointer' }}>
               <input type="checkbox" checked={isActive} onChange={e => setIsActive(e.target.checked)} />
@@ -240,7 +240,7 @@ export function ProgrammesPage() {
                 </div>
                 <div>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Qurban Date</div>
-                  <div style={{ color: 'var(--text-secondary)' }}>{p.qurban_date ? formatDate(p.qurban_date) : '—'}</div>
+                  <div style={{ color: 'var(--text-secondary)' }}>{p.qurban_date ? formatDate(p.qurban_date) : '-'}</div>
                 </div>
                 <div>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Distribution</div>

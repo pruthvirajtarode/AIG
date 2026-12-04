@@ -8,7 +8,7 @@ function readFile(relPath: string): string {
   return fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
 }
 
-describe('Phase 7 & 10 — Supabase RLS Security, Triggers, Schema Consistency & Secret Isolation', () => {
+describe('Phase 7 & 10 - Supabase RLS Security, Triggers, Schema Consistency & Secret Isolation', () => {
   it('has clean sequential SQL migrations 001..008 with no duplicate prefixes', () => {
     const migrationsDir = path.join(ROOT_DIR, 'supabase/migrations');
     const files = fs.readdirSync(migrationsDir).filter(f => f.endsWith('.sql')).sort();

@@ -22,12 +22,12 @@ export function formatDate(
   dateStr: string | null | undefined,
   options: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' }
 ): string {
-  if (!dateStr) return '—';
+  if (!dateStr) return '-';
   return new Date(dateStr).toLocaleDateString('en-SG', options);
 }
 
 export function formatDateTime(dateStr: string | null | undefined): string {
-  if (!dateStr) return '—';
+  if (!dateStr) return '-';
   return new Date(dateStr).toLocaleString('en-SG', {
     day: '2-digit',
     month: 'short',
@@ -38,7 +38,7 @@ export function formatDateTime(dateStr: string | null | undefined): string {
 }
 
 export function formatRelativeTime(dateStr: string | null | undefined): string {
-  if (!dateStr) return '—';
+  if (!dateStr) return '-';
   const diff = Date.now() - new Date(dateStr).getTime();
   const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 

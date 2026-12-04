@@ -15,7 +15,7 @@ interface ParticipantSignInCardProps {
 
 export function ParticipantSignInCard({
   title = 'Participant Portal Access',
-  subtitle = 'Enter your Order Name, Contact Number, and Email Address — or your direct Order Reference — to access your unique booking, track real-time status updates, and download your official digital certificates.',
+  subtitle = 'Enter your Order Name, Contact Number, and Email Address (or your direct Order Reference) to access your unique booking, track real-time status updates, and download your official digital certificates.',
   onSuccess,
   signIn,
   isStaffUser = false,

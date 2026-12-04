@@ -110,7 +110,7 @@ function RegisterAnimalModal({ onClose, onRegister, nextAnimalRef }: {
       ...(programmeName ? { programme: programmeName } : {}),
     };
     onRegister(newAnimal);
-    toast('success', 'Animal registered! 🐄', `${newAnimal.animal_ref} — ${breed} added to the system`);
+    toast('success', 'Animal registered! 🐄', `${newAnimal.animal_ref} - ${breed} added to the system`);
     onClose();
   };
 
@@ -357,7 +357,7 @@ function EditAnimalModal({ animal, onClose, onSave }: {
             </div>
             <div className="form-group">
               <label className="form-label">Approx. Weight Label</label>
-              <input className="form-input" placeholder="e.g. Approx. 25–30 kg" value={approxWeight} onChange={e => setApproxWeight(e.target.value)} />
+              <input className="form-input" placeholder="e.g. Approx. 25-30 kg" value={approxWeight} onChange={e => setApproxWeight(e.target.value)} />
             </div>
             <div className="form-group">
               <label className="form-label">Min Weight Threshold (kg)</label>
@@ -404,7 +404,7 @@ function LogWeightModal({ animal, onClose, onUpdate }: {
         </div>
         <div className="modal-body">
           <div style={{ marginBottom: '1rem', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-            Animal: <strong style={{ color: 'var(--text-primary)' }}>{animal.animal_code || animal.animal_ref}</strong> — {animal.breed}
+            Animal: <strong style={{ color: 'var(--text-primary)' }}>{animal.animal_code || animal.animal_ref}</strong> - {animal.breed}
           </div>
           <div className="form-group">
             <label className="form-label">Current Weight (kg) *</label>
@@ -419,7 +419,7 @@ function LogWeightModal({ animal, onClose, onUpdate }: {
             <label className="form-label">Update Note (optional)</label>
             <input
               className="form-input"
-              placeholder="e.g. Monthly farm weigh-in — healthy growth"
+              placeholder="e.g. Monthly farm weigh-in - healthy growth"
               value={notes}
               onChange={e => setNotes(e.target.value)}
             />
@@ -467,7 +467,7 @@ function InspectionModal({ animal, onClose, onUpdate }: {
         </div>
         <div className="modal-body">
           <div style={{ marginBottom: '1rem', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-            Animal: <strong style={{ color: 'var(--text-primary)' }}>{animal.animal_ref}</strong> — {animal.breed}
+            Animal: <strong style={{ color: 'var(--text-primary)' }}>{animal.animal_ref}</strong> - {animal.breed}
           </div>
           <div className="form-group">
             <label className="form-label">Inspection Result</label>
@@ -504,7 +504,7 @@ function InspectionModal({ animal, onClose, onUpdate }: {
             toast(
               result === 'pass' ? 'success' : 'warning',
               result === 'pass' ? 'Inspection Passed ✓' : 'Inspection Not Passed',
-              `${animal.animal_ref} — ${animal.breed} marked as ${newStatus.replace(/_/g, ' ')}`
+              `${animal.animal_ref} - ${animal.breed} marked as ${newStatus.replace(/_/g, ' ')}`
             );
             onClose();
           }}>
@@ -714,16 +714,16 @@ function AnimalDetailModal({ animal, onClose, onWeightLog, onInspection, onStatu
             <div className="detail-list">
               {[
                 ['Animal Code', animal.animal_code || animal.animal_ref],
-                ['Order Reference', animal.order_ref || '—'],
-                ['Qurban Name Holder', animal.qurban_name_holder || '—'],
-                ['Programme', animal.programme || '—'],
+                ['Order Reference', animal.order_ref || '-'],
+                ['Qurban Name Holder', animal.qurban_name_holder || '-'],
+                ['Programme', animal.programme || '-'],
                 ['Service Type', formatServiceType(animal.service_type)],
                 ...(animal.delivery_portion ? [['Portion to be Delivered', formatDeliveryPortion(animal.delivery_portion)]] : []),
                 ['Approx. Weight', approxLabel],
                 ['Location', animal.location],
                 ['Tag Number', animal.tag_number],
                 ['Breed', animal.breed],
-                ['Gender', animal.gender || '—'],
+                ['Gender', animal.gender || '-'],
                 ['Supplier', animal.supplier],
                 ['Registered', formatDate(animal.created_at)],
               ].map(([k, v]) => (
@@ -1106,7 +1106,7 @@ export function AnimalsPage() {
         )}
       </div>
 
-      {/* Animal Grid — real photorealistic images */}
+      {/* Animal Grid - real photorealistic images */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '1rem' }}>
         {filtered.map(a => {
           const matchedProg = programmes.find(

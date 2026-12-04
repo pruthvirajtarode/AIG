@@ -1,6 +1,6 @@
 // ============================================================
-// AIGMS — Supabase Database Types
-// Auto-generated type scaffold — update after schema changes
+// AIGMS - Supabase Database Types
+// Auto-generated type scaffold - update after schema changes
 // ============================================================
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];

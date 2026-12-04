@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
 export const SITE_URL = 'https://www.aigsuite.com';
-export const DEFAULT_SITE_TITLE = 'Al Ihsan Group (AIGMS) — Qurban & Aqiqah Management System | Singapore';
+export const DEFAULT_SITE_TITLE = 'Al Ihsan Group (AIGMS) | Qurban & Aqiqah Management System, Singapore';
 export const DEFAULT_SITE_DESCRIPTION =
   'Official Al Ihsan Group Singapore (AIGMS) platform for Qurban and Aqiqah registrations, Australia to Singapore meat delivery, Indonesia Breeding Programme tracking, payment verification, and digital Qurban certificates.';
 
@@ -25,7 +25,7 @@ export function computePageSeoMeta(
 ): PageSeoMeta {
   const cleanPath = pathname.startsWith('/') ? pathname : `/${pathname}`;
   const isPrivateRoute = cleanPath.startsWith('/admin') || cleanPath.startsWith('/portal');
-  const fullTitle = title ? `${title} — AIGMS | Al Ihsan Group` : DEFAULT_SITE_TITLE;
+  const fullTitle = title ? `${title} | AIGMS | Al Ihsan Group` : DEFAULT_SITE_TITLE;
   const resolvedDescription = description?.trim() || DEFAULT_SITE_DESCRIPTION;
   const canonicalPath = cleanPath === '/' ? '/' : cleanPath.replace(/\/+$/, '');
   return {

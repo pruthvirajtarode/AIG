@@ -1,5 +1,5 @@
 /* ============================================================
-   AIGMS — Global Design System
+   AIGMS - Global Design System
    Dark premium theme with AIG green (#0f4c35)
    ============================================================ */
 
@@ -27,7 +27,7 @@
   --gold-400: #e2bf64;
   --gold-300: #edcf8c;
 
-  /* Surface Colors — deeper/darker to match client site */
+  /* Surface Colors - deeper/darker to match client site */
   --surface-950: #050807;
   --surface-900: #090e0b;
   --surface-800: #0f1812;
@@ -583,7 +583,7 @@ h1, h2, h3, h4, h5, h6 {
 /* ── Sidebar ───────────────────────────────────────────────── */
 .sidebar {
   width: var(--sidebar-width);
-  height: 100vh;              /* Fixed height — key fix for scrolling */
+  height: 100vh;              /* Fixed height - key fix for scrolling */
   background: #060a07;
   border-right: 1px solid rgba(212,168,50,0.08);
   display: flex;
@@ -643,7 +643,7 @@ h1, h2, h3, h4, h5, h6 {
   white-space: nowrap;
 }
 
-/* Hide on mobile — collapse arrow is desktop-only */
+/* Hide on mobile - collapse arrow is desktop-only */
 .desktop-only {
   display: flex;
 }
@@ -1464,7 +1464,7 @@ h1, h2, h3, h4, h5, h6 {
 .hidden { display: none; }
 .col-span-2 { grid-column: span 2; }
 
-/* ── settings-grid-2 — desktop two-column, stacks on mobile ── */
+/* ── settings-grid-2 - desktop two-column, stacks on mobile ── */
 .settings-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1643,7 +1643,7 @@ h1, h2, h3, h4, h5, h6 {
     white-space: nowrap !important;
   }
 
-  /* Page headers — stack title and actions */
+  /* Page headers - stack title and actions */
   .page-header-row {
     flex-direction: column !important;
     align-items: flex-start !important;

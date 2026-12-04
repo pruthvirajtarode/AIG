@@ -425,7 +425,7 @@ export function PortalDashboardPage() {
             <div style={{ fontFamily: "'Cormorant Garamond', Georgia, serif", fontSize: '1rem', color: '#d4a832', fontStyle: 'italic', lineHeight: 1.6, marginBottom: '0.5rem' }}>
               "Whoever offers a sacrifice after the prayer has completed the ritual and is following the way of the Muslims."
             </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>— Sahih al-Bukhari</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>- Sahih al-Bukhari</div>
           </div>
         </div>
       </div>

@@ -196,11 +196,11 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
               </div>
               <div className="detail-row">
                 <div className="detail-key">Contact</div>
-                <div className="detail-val">{order.contact_number || '—'}</div>
+                <div className="detail-val">{order.contact_number || '-'}</div>
               </div>
               <div className="detail-row">
                 <div className="detail-key">Email</div>
-                <div className="detail-val">{order.email || '—'}</div>
+                <div className="detail-val">{order.email || '-'}</div>
               </div>
               <div className="detail-row" style={{ gridColumn: '1 / -1' }}>
                 <div className="detail-key">Programme</div>
@@ -234,7 +234,7 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
                 <div className="detail-key">Total Amount</div>
                 <div className="detail-val" style={{ fontWeight: 700 }}>{formatCurrency(order.total_amount, order.currency)}</div>
               </div>
-              {(supportsPortion || portionSummary !== '—') && (
+              {(supportsPortion || portionSummary !== '-') && (
                 <div className="detail-row" style={{ gridColumn: '1 / -1' }}>
                   <div className="detail-key">
                     Portion to be Delivered in SG ({isAuPal ? 'Australia → Palestine' : 'Australia → Singapore'})
@@ -248,7 +248,7 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
                 <div className="detail-row" style={{ gridColumn: '1 / -1' }} data-testid="detail-delivery-address-row">
                   <div className="detail-key">Delivery Address (Singapore)</div>
                   <div className="detail-val" style={{ color: order.delivery_address ? 'var(--text-primary)' : 'var(--text-muted)' }}>
-                    {order.delivery_address || 'Not provided — click Edit Order to add Singapore delivery address'}
+                    {order.delivery_address || 'Not provided - click Edit Order to add Singapore delivery address'}
                   </div>
                 </div>
               )}
@@ -277,7 +277,7 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.625rem' }}>
                   <div>
                     <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--aig-green-400)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                      Installment Schedule — {paidCount} of {totalCount} Paid
+                      Installment Schedule - {paidCount} of {totalCount} Paid
                     </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.125rem' }}>
                       {remaining > 0 ? `${remaining} installment${remaining === 1 ? '' : 's'} remaining` : 'All installments verified'}
@@ -347,7 +347,7 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.625rem' }}>
               <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--aig-green-400)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Qurban / Animal Information — {orderAnimals.length} Animal{orderAnimals.length === 1 ? '' : 's'}
+                Qurban / Animal Information - {orderAnimals.length} Animal{orderAnimals.length === 1 ? '' : 's'}
               </div>
               {orderAnimals.length > 1 && (
                 <span className="badge badge-teal" style={{ fontSize: '0.68rem' }}>
@@ -407,7 +407,7 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem 1rem', fontSize: '0.8125rem' }} className="settings-grid-2">
                         <div>
                           <span style={{ color: 'var(--text-muted)' }}>Qurban Name Holder: </span>
-                          <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{a.qurban_name_holder || '—'}</span>
+                          <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{a.qurban_name_holder || '-'}</span>
                         </div>
                         <div>
                           <span style={{ color: 'var(--text-muted)' }}>Animal Code: </span>
@@ -821,7 +821,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
       toast(
         'success',
         'Order created!',
-        `${created.order_ref} — ${parsedQty} ${formatServiceType(serviceType)} entry/entries for ${fullName.trim()}. ${syncSummary(initialStatus)}`,
+        `${created.order_ref} - ${parsedQty} ${formatServiceType(serviceType)} entry/entries for ${fullName.trim()}. ${syncSummary(initialStatus)}`,
       );
       onClose();
     } catch (err) {
@@ -887,7 +887,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
               </div>
               <div style={{ fontSize: '0.75rem', color: matchedParticipant ? 'var(--success)' : 'var(--text-muted)', marginTop: '0.5rem' }}>
                 {matchedParticipant
-                  ? `✓ Existing participant matched (${matchedParticipant.participant_ref}) — order will be linked without creating a duplicate.`
+                  ? `✓ Existing participant matched (${matchedParticipant.participant_ref}) - order will be linked without creating a duplicate.`
                   : fullName.trim() && email.trim() && contactNumber.trim()
                     ? 'New participant profile & portal access will be created and linked to this order.'
                     : '⚙ Matching Full Name + Email + Contact Number reuses an existing participant; otherwise a new participant & portal access are created.'}
@@ -1179,7 +1179,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                         {installmentsPaid === 0
                           ? 'Starts as Pending Payment'
                           : installmentsPaid === installmentCount
-                          ? '✓ Fully paid — order will start as Payment Verified'
+                          ? '✓ Fully paid - order will start as Payment Verified'
                           : `${installmentsPaid} of ${installmentCount} installments recorded as paid`}
                       </div>
                     </div>
@@ -1238,7 +1238,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                   />
                 </div>
 
-                {/* Delivery Address (Singapore) — ONLY for Australia to Singapore deliveries */}
+                {/* Delivery Address (Singapore) - ONLY for Australia to Singapore deliveries */}
                 {isAuSg && (
                   <div className="form-group" style={{ gridColumn: '1 / -1' }} data-testid="delivery-address-group">
                     <label className="form-label" htmlFor="order-delivery-address" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1283,7 +1283,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
                 <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--aig-green-400)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Qurban Details — {numQurbans} {numQurbans === 1 ? 'Qurban' : 'Qurbans'}
+                  Qurban Details - {numQurbans} {numQurbans === 1 ? 'Qurban' : 'Qurbans'}
                 </div>
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
                   Order Ref: {effectiveOrderRef}
@@ -1551,7 +1551,7 @@ function EditOrderModal({ order, onClose, onSave }: {
       <div className="modal modal-lg" onClick={e => e.stopPropagation()} style={{ maxWidth: 680 }}>
         <div className="modal-header">
           <div>
-            <div className="heading-md">Edit Order — <span style={{ fontFamily: 'monospace', color: 'var(--aig-green-300)' }}>{order.order_ref}</span></div>
+            <div className="heading-md">Edit Order - <span style={{ fontFamily: 'monospace', color: 'var(--aig-green-300)' }}>{order.order_ref}</span></div>
             <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
               Updates order and linked animal stock records in-place without creating duplicates
             </div>
@@ -1784,7 +1784,7 @@ function EditOrderModal({ order, onClose, onSave }: {
                       {installmentsPaid === 0
                         ? 'Status: Pending payment'
                         : installmentsPaid === installmentCount
-                        ? '✓ All installments paid — order payment fully verified'
+                        ? '✓ All installments paid - order payment fully verified'
                         : `${installmentsPaid} of ${installmentCount} installments recorded (${installmentCount - installmentsPaid} remaining)`}
                     </div>
                   </div>
@@ -1816,7 +1816,7 @@ function EditOrderModal({ order, onClose, onSave }: {
                 <input className="form-input" type="number" min="0" step="0.01" value={unitPrice} onChange={e => setUnitPrice(e.target.value)} />
               </div>
 
-              {/* Delivery Address (Singapore) — ONLY for Australia to Singapore deliveries */}
+              {/* Delivery Address (Singapore) - ONLY for Australia to Singapore deliveries */}
               {isAuSg && (
                 <div className="form-group" style={{ gridColumn: '1 / -1' }} data-testid="edit-delivery-address-group">
                   <label className="form-label" htmlFor="edit-order-delivery-address" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1849,7 +1849,7 @@ function EditOrderModal({ order, onClose, onSave }: {
 
             <div>
               <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--aig-green-400)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.625rem' }}>
-                Qurban Details — {numQurbans} {numQurbans === 1 ? 'Qurban' : 'Qurbans'}
+                Qurban Details - {numQurbans} {numQurbans === 1 ? 'Qurban' : 'Qurbans'}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 {qurbanEntries.map((entry, i) => {
@@ -2336,7 +2336,7 @@ export function OrdersPage() {
                       </td>
                       <td style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>
                         <div>{o.programme}</div>
-                        {portionSummary !== '—' && (
+                        {portionSummary !== '-' && (
                           <div style={{ fontSize: '0.7rem', color: 'var(--aig-green-300)' }}>
                             Portion: {portionSummary}
                           </div>
@@ -2390,7 +2390,7 @@ export function OrdersPage() {
                             <div>
                               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>Contact & Email</div>
                               <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                                {o.contact_number || '—'} · {o.email || '—'}
+                                {o.contact_number || '-'} · {o.email || '-'}
                               </div>
                             </div>
                             <div>
@@ -2408,7 +2408,7 @@ export function OrdersPage() {
                             : ''} · {payStatus.text}
                               </div>
                             </div>
-                            {portionSummary !== '—' && (
+                            {portionSummary !== '-' && (
                               <div>
                                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>Portion to be Delivered</div>
                                 <div style={{ fontSize: '0.8125rem', color: 'var(--aig-green-300)', fontWeight: 600 }}>
@@ -2429,7 +2429,7 @@ export function OrdersPage() {
                           {orderAnimals.length > 0 && (
                             <div style={{ marginBottom: '1rem' }}>
                               <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--aig-green-400)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>
-                                Linked Animals ({orderAnimals.length}) — Order Ref {o.order_ref}
+                                Linked Animals ({orderAnimals.length}) - Order Ref {o.order_ref}
                               </div>
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                                 {orderAnimals.map((a, idx) => (
@@ -2451,7 +2451,7 @@ export function OrdersPage() {
                                       {a.animal_code || a.animal_ref}
                                     </span>
                                     <span style={{ color: 'var(--text-primary)' }}>
-                                      {a.qurban_name_holder || '—'}
+                                      {a.qurban_name_holder || '-'}
                                     </span>
                                     {a.delivery_portion && (
                                       <span className="badge badge-teal" style={{ fontSize: '0.65rem' }}>
@@ -2536,7 +2536,7 @@ export function OrdersPage() {
           borderTop: '1px solid var(--border-subtle)',
           fontSize: '0.8125rem', color: 'var(--text-muted)',
         }}>
-          <span>Showing {filtered.length === 0 ? 0 : Math.min((page - 1) * PAGE_SIZE + 1, filtered.length)}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length} orders</span>
+          <span>Showing {filtered.length === 0 ? 0 : Math.min((page - 1) * PAGE_SIZE + 1, filtered.length)}-{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length} orders</span>
           <div style={{ display: 'flex', gap: '0.375rem' }}>
             <button
               className="btn btn-secondary btn-sm"

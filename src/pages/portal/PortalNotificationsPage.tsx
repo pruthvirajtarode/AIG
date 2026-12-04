@@ -110,7 +110,7 @@ export function PortalNotificationsPage() {
         built.push({
           id: `ord-st-${o.id}-${o.status}`,
           type: 'info',
-          title: `Qurban Status Update — ${getStatusLabel(o.status)}`,
+          title: `Qurban Status Update - ${getStatusLabel(o.status)}`,
           body: `Order ${o.order_ref} (${o.programme}) is currently marked as ${getStatusLabel(o.status)}.`,
           time: o.created_at,
           channelLabel: `WhatsApp (${OFFICIAL_WHATSAPP_DISPLAY}) · Email fallback`,
@@ -136,7 +136,7 @@ export function PortalNotificationsPage() {
           built.push({
             id: `anm-weight-${linkedAnimal.id}-${weightTime}`,
             type: 'info',
-            title: `Breeding Weight Update — ${latestWeight.weight_kg} kg`,
+            title: `Breeding Weight Update - ${latestWeight.weight_kg} kg`,
             body: `Indonesia Breeding animal ${linkedAnimal.animal_code || linkedAnimal.animal_ref} (${linkedAnimal.qurban_name_holder || o.participant}): monthly weight verified at ${latestWeight.weight_kg} kg on ${formatRelativeTime(weightTime)}.`,
             time: weightTime,
             channelLabel: `WhatsApp (${OFFICIAL_WHATSAPP_DISPLAY}) · Portal Timeline`,

@@ -1,5 +1,5 @@
 // ============================================================
-// AIGMS — Order, Participant, Animal & Programme Business Rules
+// AIGMS - Order, Participant, Animal & Programme Business Rules
 // Shared across UI forms, AppDataContext data layer, and tests.
 // ============================================================
 
@@ -89,7 +89,7 @@ export function normalisePhone(value?: string | null): string {
 }
 
 /**
- * Normalize and validate a recipient phone number to strict E.164 format (+<country><number>, 8–15 digits)
+ * Normalize and validate a recipient phone number to strict E.164 format (+<country><number>, 8-15 digits)
  * for Meta WhatsApp Cloud API delivery.
  */
 export function normaliseWhatsAppPhoneE164(
@@ -106,7 +106,7 @@ export function normaliseWhatsAppPhoneE164(
   if (!/^[1-9]\d{7,14}$/.test(digits)) {
     return {
       valid: false,
-      error: `Phone number "${raw}" is not a valid international E.164 number (8–15 digits required).`,
+      error: `Phone number "${raw}" is not a valid international E.164 number (8-15 digits required).`,
     };
   }
   return {
@@ -226,7 +226,7 @@ export function detectParticipantIdentityConflicts(
     else differingFields.push('phone');
 
     const ref = p.participant_ref || p.id;
-    const summary = `Incoming (${incoming.full_name.trim()} / ${incoming.email.trim()} / ${incoming.contact_number.trim()}) shares ${matchedFields.join(' & ')} with existing participant ${ref} (${exFullName} / ${p.email} / ${p.phone || p.contact_number || '—'}) but differs on ${differingFields.join(' & ')}.`;
+    const summary = `Incoming (${incoming.full_name.trim()} / ${incoming.email.trim()} / ${incoming.contact_number.trim()}) shares ${matchedFields.join(' & ')} with existing participant ${ref} (${exFullName} / ${p.email} / ${p.phone || p.contact_number || '-'}) but differs on ${differingFields.join(' & ')}.`;
 
     conflicts.push({
       existingParticipantId: p.id,
@@ -326,7 +326,7 @@ export function isAustraliaToSingaporeProgramme(
 ): boolean {
   const n = (programmeName ?? '').trim();
   const lower = n.toLowerCase();
-  if (/australia\s*(to|→|->|-|—)+\s*singapore/i.test(n)) {
+  if (/australia\s*(to|→|->|-|\u2014|\u2013)+\s*singapore/i.test(n)) {
     return true;
   }
   const c = (country ?? '').trim().toLowerCase();
@@ -372,7 +372,7 @@ export function isAustraliaToPalestineProgramme(
 ): boolean {
   const n = (programmeName ?? '').trim();
   const lower = n.toLowerCase();
-  if (/australia\s*(to|→|->|-|—)+\s*palestine/i.test(n)) {
+  if (/australia\s*(to|→|->|-|\u2014|\u2013)+\s*palestine/i.test(n)) {
     return true;
   }
   const c = (country ?? '').trim().toLowerCase();
@@ -396,7 +396,7 @@ export function isAustraliaOriginProgramme(
   if (c === 'australia') return true;
   if (
     /^australia\b/i.test(n) ||
-    /australia\s*(to|→|->|-|—)/i.test(n) ||
+    /australia\s*(to|→|->|-|\u2014|\u2013)/i.test(n) ||
     lower.includes('australia')
   ) {
     return true;
@@ -424,7 +424,7 @@ export function isPortionSupportedProgramme(
 
 /**
  * Normalises a programme name for fuzzy robust matching across dashes, casing, and spacing.
- * Converts Unicode en-dash, em-dash, and hyphens to ASCII '-' so 'Australia to Singapore – Lamb'
+ * Converts Unicode en-dash, em-dash, and hyphens to ASCII '-' so 'Australia to Singapore - Lamb'
  * matches 'Australia to Singapore - Lamb'.
  */
 export function normaliseProgrammeMatch(name?: string | null): string {
@@ -458,15 +458,15 @@ export function defaultApproxWeight(
 ): string {
   const n = (programmeName ?? '').toLowerCase();
   const t = (animalType ?? '').toLowerCase();
-  if (n.includes('breeding')) return 'Approx. 25–35 kg (monthly weight updates)';
-  if (n.includes('goat (xl)')) return 'Approx. 35–40 kg';
-  if (n.includes('goat (l)')) return 'Approx. 25–30 kg';
-  if (n.includes('goat (m)')) return 'Approx. 20–25 kg';
-  if (n.includes('cattle') || t === 'cow' || t === 'buffalo') return 'Approx. 300–350 kg (whole)';
-  if (n.includes('lamb') || t === 'lamb') return 'Approx. 18–22 kg';
-  if (n.includes('sheep') || t === 'sheep') return 'Approx. 25–30 kg';
-  if (t === 'camel') return 'Approx. 300–400 kg';
-  return 'Approx. 22–28 kg';
+  if (n.includes('breeding')) return 'Approx. 25-35 kg (monthly weight updates)';
+  if (n.includes('goat (xl)')) return 'Approx. 35-40 kg';
+  if (n.includes('goat (l)')) return 'Approx. 25-30 kg';
+  if (n.includes('goat (m)')) return 'Approx. 20-25 kg';
+  if (n.includes('cattle') || t === 'cow' || t === 'buffalo') return 'Approx. 300-350 kg (whole)';
+  if (n.includes('lamb') || t === 'lamb') return 'Approx. 18-22 kg';
+  if (n.includes('sheep') || t === 'sheep') return 'Approx. 25-30 kg';
+  if (t === 'camel') return 'Approx. 300-400 kg';
+  return 'Approx. 22-28 kg';
 }
 
 // ── Order Reference & Animal Code Generation ──────────────────
@@ -505,7 +505,7 @@ export function animalCodeForOrder(orderRef: string, index: number): string {
 // ── Display Formatters ────────────────────────────────────────
 
 export function formatServiceType(serviceType?: string | null): string {
-  if (!serviceType) return '—';
+  if (!serviceType) return '-';
   switch (serviceType.toLowerCase()) {
     case 'qurban':
       return 'Qurban';
@@ -519,7 +519,7 @@ export function formatServiceType(serviceType?: string | null): string {
 }
 
 export function formatPaymentMethod(method?: string | null): string {
-  if (!method) return '—';
+  if (!method) return '-';
   switch (method.toLowerCase()) {
     case 'paynow':
       return 'PayNow';
@@ -538,7 +538,7 @@ export function formatPaymentMethod(method?: string | null): string {
 }
 
 export function formatDeliveryPortion(portion?: string | null): string {
-  if (!portion) return '—';
+  if (!portion) return '-';
   switch (portion.toLowerCase()) {
     case 'full':
       return 'Full';
@@ -634,7 +634,7 @@ export function validateOrderCandidate(
   if (input.order_ref !== undefined && input.order_ref !== '') {
     const normRef = normaliseOrderRef(input.order_ref);
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{2,40}$/.test(normRef)) {
-      return { valid: false, error: 'Order Reference must be 3–41 alphanumeric characters (e.g. ORD-10025).' };
+      return { valid: false, error: 'Order Reference must be 3-41 alphanumeric characters (e.g. ORD-10025).' };
     }
     if (ctx.existingOrderRefs?.some(r => normaliseOrderRef(r).toLowerCase() === normRef.toLowerCase())) {
       return { valid: false, error: `Order Reference "${normRef}" already exists.` };

@@ -74,7 +74,7 @@ function CertPreviewModal({
       isLive ? 'Certificate-Ready WhatsApp sent!' : 'Certificate Marked Sent (WhatsApp Sandbox Mode)',
       isLive
         ? `Notified ${cert.qurban_name_holder || cert.participant_name} from ${OFFICIAL_WHATSAPP_DISPLAY} (Email fallback enabled) with Portal PDF link.`
-        : `WhatsApp provider is not connected live yet — logged sandbox dispatch for ${cert.qurban_name_holder || cert.participant_name}.`,
+        : `WhatsApp provider is not connected live yet - logged sandbox dispatch for ${cert.qurban_name_holder || cert.participant_name}.`,
     );
     onClose();
   }, [cert, toast, onStatusChange, onClose]);
@@ -889,7 +889,7 @@ export function CertificatesPage() {
                     </span>
                   </td>
                   <td style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>
-                    {c.qurban_date ? formatDate(c.qurban_date) : '—'}
+                    {c.qurban_date ? formatDate(c.qurban_date) : '-'}
                   </td>
                   <td>
                     <span className={`badge ${CERT_STATUS_BADGE[c.status]}`}>

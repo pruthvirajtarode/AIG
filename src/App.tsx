@@ -145,7 +145,7 @@ function RequireStaff({ children }: { children: React.ReactNode }) {
   // Authenticated but profile not yet fetched
   if (isAuthenticated && !profileFetchAttempted) return <AuthLoader message="Loading profile…" />;
 
-  // Not a staff member — send to portal
+  // Not a staff member - send to portal
   if (!isStaff()) return <Navigate to="/portal" replace />;
 
   return <>{children}</>;

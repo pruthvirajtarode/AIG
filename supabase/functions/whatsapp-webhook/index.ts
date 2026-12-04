@@ -1,8 +1,8 @@
 // ============================================================
 // Supabase Edge Function: whatsapp-webhook
 // Handles Meta WhatsApp Cloud API Webhook callbacks:
-//   1. GET  — Meta Webhook verification challenge (hub.mode, hub.verify_token, hub.challenge)
-//   2. POST — HMAC-SHA256 signature verification (X-Hub-Signature-256 + WHATSAPP_APP_SECRET)
+//   1. GET  - Meta Webhook verification challenge (hub.mode, hub.verify_token, hub.challenge)
+//   2. POST - HMAC-SHA256 signature verification (X-Hub-Signature-256 + WHATSAPP_APP_SECRET)
 //             and asynchronous delivery status updates ('sent', 'delivered', 'read', 'failed')
 //             with automatic idempotent Email fallback when Meta reports delivery failure.
 // ============================================================
@@ -147,7 +147,7 @@ Deno.serve(async (req: Request) => {
               body: JSON.stringify({
                 from: fromEmail,
                 to: [notif.recipient_email],
-                subject: `Al Ihsan Group — Qurban Notification (${notif.order_ref || 'Update'})`,
+                subject: `Al Ihsan Group - Qurban Notification (${notif.order_ref || 'Update'})`,
                 text: `Assalamu Alaikum ${notif.recipient_name || 'Participant'}, please log in to https://www.aigsuite.com/portal to view your latest Qurban order update (${notif.order_ref || ''}).`,
               }),
             });

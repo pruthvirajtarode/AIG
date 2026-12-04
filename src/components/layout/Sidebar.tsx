@@ -198,7 +198,7 @@ export function Sidebar({
           )}
         </Link>
 
-        {/* Collapse / Expand arrow — desktop only */}
+        {/* Collapse / Expand arrow - desktop only */}
         <button
           id="sidebar-collapse-btn"
           type="button"
@@ -309,7 +309,7 @@ export function Sidebar({
                   {displayName}
                 </div>
               )}
-              {/* Role label is for the admin panel only — portal shows participant status */}
+              {/* Role label is for the admin panel only - portal shows participant status */}
               {inPortal ? (
                 <div style={{ fontSize: '0.6875rem', color: portalSession.isStaffPreview ? 'var(--gold-400)' : 'var(--text-muted)', marginTop: '0.0625rem' }}>
                   {portalSession.isStaffPreview ? 'Staff Preview' : portalSession.isSignedIn ? 'Registered Participant' : 'Guest Portal'}

@@ -67,7 +67,7 @@ export async function fetchCloudState(): Promise<CloudSyncPayload | null> {
       exceptions: Array.isArray(json.exceptions) ? json.exceptions : [],
     };
   } catch (err) {
-    // Network / abort error — fail silently and use local cache
+    // Network / abort error - fail silently and use local cache
     return null;
   }
 }

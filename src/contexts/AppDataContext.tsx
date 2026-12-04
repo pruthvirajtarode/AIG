@@ -1,5 +1,5 @@
 /**
- * AppDataContext — Global store for the AIG admin system.
+ * AppDataContext - Global store for the AIG admin system.
  *
  *  • Data is persisted to localStorage, so it survives page refreshes and is
  *    kept in sync between open browser tabs.
@@ -487,7 +487,7 @@ function inferAnimalType(d: AppData, programmeName: string): AnimalType {
 function programmeCountry(d: AppData, programmeName: string): string {
   const prog = d.programmes.find(p => norm(p.name) === norm(programmeName));
   if (prog) return prog.country;
-  return programmeName.split('—')[1]?.trim() || '';
+  return programmeName.split(/[\u2014\u2013-]/)[1]?.trim() || '';
 }
 
 function makeLog(actor: Actor, action: string, entity: string, entityId: string | null, description: string): AppAuditLog {
@@ -684,7 +684,7 @@ function syncRelated(input: AppData, o: AppOrder, actor: Actor): AppData {
           status: want,
           scheduled_date: today(),
           delivered_at: want === 'delivered' ? nowIso() : null,
-          address: o.delivery_address?.trim() || 'Address not provided — please update',
+          address: o.delivery_address?.trim() || 'Address not provided - please update',
           driver: null,
           delivery_slot: null,
         };
@@ -1498,7 +1498,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           next = withException(next, actor, {
             severity: 'high',
             category: 'Participant',
-            title: `Order Name Mismatch — Same Email & Phone (${orderRef})`,
+            title: `Order Name Mismatch - Same Email & Phone (${orderRef})`,
             description: `Order ${orderRef} entered name "${incomingName}" with email ${input.email.trim()} and contact ${input.contact_number.trim()}, which already match existing participant ${emailPhoneMatchParticipant.participant_ref} ("${existingName}"). No new participant portal was auto-created. Admin can manually edit order details, keep linked under "${existingName}", or manually create a separate participant portal for "${incomingName}".`,
             related_entity: 'order',
             related_entity_id: orderRef,
@@ -1561,7 +1561,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             'animal.registered',
             'animal',
             animal.animal_ref,
-            `Animal ${animal.animal_ref} created for order ${orderRef} — Qurban Name Holder: ${animal.qurban_name_holder}`,
+            `Animal ${animal.animal_ref} created for order ${orderRef} - Qurban Name Holder: ${animal.qurban_name_holder}`,
           );
         }
       }
@@ -1631,7 +1631,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             email: input.email.trim(),
             phone: input.contact_number.trim(),
           },
-          subject: `Al Ihsan Group — Portal Access Ready (${orderRef})`,
+          subject: `Al Ihsan Group - Portal Access Ready (${orderRef})`,
           body: `Assalamu Alaikum ${participantName}, your Participant Portal access is ready for draft order ${orderRef}.`,
         })
         .catch(() => {});
@@ -2142,7 +2142,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         'order.deleted',
         'order',
         o.order_ref,
-        `Order ${o.order_ref} permanently deleted (${o.participant}, ${o.programme}) — removed ${orderSpecificAnimalCount} animal(s), ${removedPayCount} payment(s), ${removedDelCount} delivery(s), ${removedCertCount} certificate(s)`,
+        `Order ${o.order_ref} permanently deleted (${o.participant}, ${o.programme}) - removed ${orderSpecificAnimalCount} animal(s), ${removedPayCount} payment(s), ${removedDelCount} delivery(s), ${removedCertCount} certificate(s)`,
       );
       return next;
     });
@@ -2551,7 +2551,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         'payment.installment_recorded',
         'order',
         o.order_ref,
-        `Installment ${paidCount}/${count} recorded for order ${o.order_ref}${paidCount < count ? ` (${count - paidCount} remaining)` : ' — fully paid'}`,
+        `Installment ${paidCount}/${count} recorded for order ${o.order_ref}${paidCount < count ? ` (${count - paidCount} remaining)` : ' - fully paid'}`,
       );
 
       if (paidCount >= count) {
@@ -2979,7 +2979,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             deliveries: next.deliveries.map(del => del.order_ref === linkedOrder.order_ref ? { ...del, participant: nextName, contact_phone: nextPhone || del.contact_phone } : del),
             certificates: next.certificates.map(c => c.order_ref === linkedOrder.order_ref ? { ...c, participant_name: nextName } : c),
           };
-          resolutionText = resolutionText || `Admin manually updated ${linkedOrder.order_ref} details → Name: "${nextName}", Phone: ${nextPhone || '—'}, Email: ${nextEmail || '—'}.`;
+          resolutionText = resolutionText || `Admin manually updated ${linkedOrder.order_ref} details → Name: "${nextName}", Phone: ${nextPhone || '-'}, Email: ${nextEmail || '-'}.`;
           next = withLog(next, actor, 'order.updated', 'order', linkedOrder.order_ref, resolutionText);
         } else if (action.mode === 'link_existing') {
           const existingPart = next.participants.find(p => p.id === linkedOrder.participant_id);

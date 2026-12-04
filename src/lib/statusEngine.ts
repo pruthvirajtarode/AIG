@@ -1,5 +1,5 @@
 // ============================================================
-// Status Engine — centralized status definitions and transitions
+// Status Engine - centralized status definitions and transitions
 // ============================================================
 
 import type { OrderStatus } from '@/lib/database.types';

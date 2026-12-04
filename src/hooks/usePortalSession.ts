@@ -115,7 +115,7 @@ export function usePortalSession(): UsePortalSessionResult {
     return orders.find(o => o.order_ref.trim().toUpperCase() === activeOrderRef.toUpperCase()) || null;
   }, [orders, activeOrderRef]);
 
-  // Resolve participant's orders — STRICTLY UNIQUE TO ORDER (Order Ref OR Order Name + Contact Number + Email)
+  // Resolve participant's orders - STRICTLY UNIQUE TO ORDER (Order Ref OR Order Name + Contact Number + Email)
   const matchedOrders = useMemo<AppOrder[]>(() => {
     // STAFF USERS MUST NOT SEE ALL COMPANY ORDERS IN PARTICIPANT PORTAL
     if (!activeOrderRef && !activeEmail && !activeOrderName) {

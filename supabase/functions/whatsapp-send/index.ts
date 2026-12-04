@@ -11,7 +11,7 @@
 // SECURITY:
 //   All Meta & Email credentials (WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID,
 //   WHATSAPP_BUSINESS_ACCOUNT_ID, RESEND_API_KEY) are read exclusively from
-//   server-side Deno.env secrets — NEVER exposed in browser VITE_* variables.
+//   server-side Deno.env secrets - NEVER exposed in browser VITE_* variables.
 // ============================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
@@ -272,7 +272,7 @@ Deno.serve(async (req: Request) => {
   if (channel === 'email') {
     const emailRes = await sendEmailViaProvider({
       to: recipient.email ?? '',
-      subject: body.subject || 'Al Ihsan Group — Qurban Notification',
+      subject: body.subject || 'Al Ihsan Group - Qurban Notification',
       body: body.body || '',
       html: body.html,
     });
@@ -504,7 +504,7 @@ Deno.serve(async (req: Request) => {
   if (recipient.email?.trim()) {
     const fallbackEmail = await sendEmailViaProvider({
       to: recipient.email.trim(),
-      subject: body.subject || `Al Ihsan Group — Qurban Update (${orderRef || 'Notification'})`,
+      subject: body.subject || `Al Ihsan Group - Qurban Update (${orderRef || 'Notification'})`,
       body: body.body || '',
       html: body.html,
     });

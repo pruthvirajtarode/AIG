@@ -133,7 +133,7 @@ function ExceptionModal({
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
                 <ShieldCheck size={16} color="#d4a832" />
                 <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#f5d77a' }}>
-                  Admin Manual Resolution — Full Authority ({linkedOrder.order_ref})
+                  Admin Manual Resolution - Full Authority ({linkedOrder.order_ref})
                 </div>
               </div>
 
