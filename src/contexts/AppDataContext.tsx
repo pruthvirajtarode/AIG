@@ -1017,6 +1017,16 @@ type AppDataContextType = AppData & {
   // Exception actions
   resolveException: (id: string, resolution?: string) => void;
   assignException: (id: string, person: string) => void;
+  resolveParticipantException: (
+    exceptionId: string,
+    action: {
+      mode: 'update_order' | 'link_existing' | 'create_separate_portal';
+      orderName?: string;
+      email?: string;
+      contactNumber?: string;
+      notes?: string;
+    },
+  ) => void;
 
   // Realtime Cloud Sync
   refreshFromCloud: () => Promise<boolean>;
@@ -1265,6 +1275,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     }
 
     // ── Participant matching: Full Name + Email Address + Contact Number ──
+    const preEmail = normaliseEmail(input.email);
+    const prePhone = normalisePhone(input.contact_number);
     let matchedParticipant = d0.participants.find(p =>
       participantsMatch(
         {
@@ -1275,6 +1287,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         p,
       ),
     );
+    const preEmailPhoneMatch = !matchedParticipant && Boolean(preEmail && prePhone)
+      ? d0.participants.find(
+          p =>
+            normaliseEmail(p.email) === preEmail &&
+            normalisePhone(p.phone || p.contact_number) === prePhone,
+        )
+      : undefined;
 
     let participantId: string;
     let participantName: string;
@@ -1283,6 +1302,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     if (matchedParticipant) {
       participantId = matchedParticipant.id;
       participantName = participantFullName(matchedParticipant);
+    } else if (preEmailPhoneMatch) {
+      // Email + Contact Number match an existing participant, different Order Name ->
+      // Do NOT auto-create a participant portal; keep order's entered name and trigger Exception in commit()
+      matchedParticipant = preEmailPhoneMatch;
+      participantId = preEmailPhoneMatch.id;
+      participantName = input.full_name.trim() || participantFullName(preEmailPhoneMatch);
+      createdNewParticipant = false;
     } else {
       const split = splitFullName(input.full_name);
       const trimmedEmail = input.email.trim();
@@ -1427,28 +1453,59 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       let next: AppData = { ...d };
 
       // Add participant only if not already present:
-      // - 3-field match OR same client with matching Email AND Phone
+      // - Exact 3-field match (Order Name + Email + Contact Number) -> reuse silently
+      // - Same Email AND Contact Number but DIFFERENT Order Name -> DO NOT auto-create a participant portal;
+      //   preserve the order's actual name and trigger a Participant Exception so Admin has full manual authority.
+      const inNameNorm = normaliseName(input.full_name);
       const inEmail = normaliseEmail(input.email);
       const inPhone = normalisePhone(input.contact_number);
-      const dupParticipant = next.participants.find(
-        p =>
-          p.id === participantId ||
-          participantsMatch(
-            {
-              full_name: input.full_name,
-              email: input.email,
-              contact_number: input.contact_number,
-            },
-            p,
-          ) ||
-          (Boolean(inEmail && inPhone) &&
-            normaliseEmail(p.email) === inEmail &&
-            normalisePhone(p.phone || p.contact_number) === inPhone),
+      const exactMatchParticipant = next.participants.find(p =>
+        participantsMatch(
+          {
+            full_name: input.full_name,
+            email: input.email,
+            contact_number: input.contact_number,
+          },
+          p,
+        ),
       );
+      const emailPhoneMatchParticipant = !exactMatchParticipant && Boolean(inEmail && inPhone)
+        ? next.participants.find(
+            p =>
+              normaliseEmail(p.email) === inEmail &&
+              normalisePhone(p.phone || p.contact_number) === inPhone,
+          )
+        : undefined;
 
       let finalOrder = order;
-      if (!dupParticipant) {
-        // Detect ambiguous identity conflicts (only 1 field matches while another differs)
+      if (exactMatchParticipant) {
+        finalOrder = {
+          ...order,
+          participant_id: exactMatchParticipant.id,
+          participant: participantFullName(exactMatchParticipant) || order.participant,
+        };
+      } else if (emailPhoneMatchParticipant) {
+        // Email + Contact Number match an existing participant, but Order Name differs (e.g. Hussain vs Sara).
+        // Per client rule: do NOT auto-create a participant portal; preserve Order Name on the order and trigger Exception for admin manual handling.
+        const existingName = participantFullName(emailPhoneMatchParticipant);
+        const incomingName = input.full_name.trim();
+        finalOrder = {
+          ...order,
+          participant_id: emailPhoneMatchParticipant.id,
+          participant: incomingName || existingName,
+        };
+        if (inNameNorm && inNameNorm !== normaliseName(existingName)) {
+          next = withException(next, actor, {
+            severity: 'high',
+            category: 'Participant',
+            title: `Order Name Mismatch — Same Email & Phone (${orderRef})`,
+            description: `Order ${orderRef} entered name "${incomingName}" with email ${input.email.trim()} and contact ${input.contact_number.trim()}, which already match existing participant ${emailPhoneMatchParticipant.participant_ref} ("${existingName}"). No new participant portal was auto-created. Admin can manually edit order details, keep linked under "${existingName}", or manually create a separate participant portal for "${incomingName}".`,
+            related_entity: 'order',
+            related_entity_id: orderRef,
+          });
+        }
+      } else {
+        // Brand-new participant (or only 1 field overlaps) -> create participant portal & flag any 1-field identity conflict
         const identityConflicts = detectParticipantIdentityConflicts(
           {
             full_name: input.full_name,
@@ -1478,12 +1535,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             related_entity_id: participantRecord.participant_ref,
           });
         }
-      } else {
-        finalOrder = {
-          ...order,
-          participant_id: dupParticipant.id,
-          participant: participantFullName(dupParticipant) || order.participant,
-        };
       }
 
       // Add order
@@ -2887,6 +2938,112 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     });
   }, [commit]);
 
+  const resolveParticipantException = useCallback((
+    exceptionId: string,
+    action: {
+      mode: 'update_order' | 'link_existing' | 'create_separate_portal';
+      orderName?: string;
+      email?: string;
+      contactNumber?: string;
+      notes?: string;
+    },
+  ) => {
+    commit((d, actor) => {
+      const ex = d.exceptions.find(x => x.id === exceptionId);
+      if (!ex) return d;
+
+      // Locate linked order (by related_entity_id order_ref, or from title "(ORD-...)")
+      const refFromTitle = ex.title.match(/\((ORD-[A-Z0-9-]+)\)/i)?.[1];
+      const targetOrderRef = ex.related_entity === 'order' ? ex.related_entity_id : (refFromTitle || '');
+      const linkedOrder = d.orders.find(
+        o => o.order_ref.toUpperCase() === targetOrderRef.toUpperCase(),
+      );
+
+      let next: AppData = { ...d };
+      let resolutionText = action.notes?.trim() || '';
+
+      if (linkedOrder) {
+        if (action.mode === 'update_order') {
+          const nextName = (action.orderName ?? linkedOrder.participant).trim() || linkedOrder.participant;
+          const nextEmail = (action.email ?? linkedOrder.email ?? '').trim();
+          const nextPhone = (action.contactNumber ?? linkedOrder.contact_number ?? '').trim();
+
+          next = {
+            ...next,
+            orders: next.orders.map(o =>
+              o.id === linkedOrder.id
+                ? { ...o, participant: nextName, email: nextEmail || o.email, contact_number: nextPhone || o.contact_number }
+                : o,
+            ),
+            payments: next.payments.map(p => p.order_ref === linkedOrder.order_ref ? { ...p, participant: nextName } : p),
+            deliveries: next.deliveries.map(del => del.order_ref === linkedOrder.order_ref ? { ...del, participant: nextName, contact_phone: nextPhone || del.contact_phone } : del),
+            certificates: next.certificates.map(c => c.order_ref === linkedOrder.order_ref ? { ...c, participant_name: nextName } : c),
+          };
+          resolutionText = resolutionText || `Admin manually updated ${linkedOrder.order_ref} details → Name: "${nextName}", Phone: ${nextPhone || '—'}, Email: ${nextEmail || '—'}.`;
+          next = withLog(next, actor, 'order.updated', 'order', linkedOrder.order_ref, resolutionText);
+        } else if (action.mode === 'link_existing') {
+          const existingPart = next.participants.find(p => p.id === linkedOrder.participant_id);
+          const targetName = action.orderName?.trim() || (existingPart ? participantFullName(existingPart) : linkedOrder.participant);
+          next = {
+            ...next,
+            orders: next.orders.map(o =>
+              o.id === linkedOrder.id ? { ...o, participant: targetName } : o,
+            ),
+            payments: next.payments.map(p => p.order_ref === linkedOrder.order_ref ? { ...p, participant: targetName } : p),
+            certificates: next.certificates.map(c => c.order_ref === linkedOrder.order_ref ? { ...c, participant_name: targetName } : c),
+          };
+          resolutionText = resolutionText || `Admin approved linking ${linkedOrder.order_ref} to existing participant portal "${targetName}" (no separate portal created).`;
+          next = withLog(next, actor, 'participant.linked', 'order', linkedOrder.order_ref, resolutionText);
+        } else if (action.mode === 'create_separate_portal') {
+          const newName = (action.orderName ?? linkedOrder.participant).trim() || linkedOrder.participant;
+          const newEmail = (action.email ?? linkedOrder.email ?? '').trim();
+          const newPhone = (action.contactNumber ?? linkedOrder.contact_number ?? '').trim();
+          const split = splitFullName(newName);
+          const newPart: AppParticipant = {
+            id: uid(),
+            participant_ref: nextRef('PRT', next.participants.map(p => p.participant_ref), 3),
+            first_name: split.first_name,
+            last_name: split.last_name,
+            full_name: split.full_name,
+            email: newEmail,
+            phone: newPhone,
+            contact_number: newPhone,
+            ic_number: '',
+            country: 'Singapore',
+            orders_count: 1,
+            total_spent: 0,
+            is_active: true,
+            portal_access: true,
+            created_at: nowIso(),
+          };
+          next = {
+            ...next,
+            participants: [newPart, ...next.participants],
+            orders: next.orders.map(o =>
+              o.id === linkedOrder.id
+                ? { ...o, participant_id: newPart.id, participant: split.full_name, email: newEmail || o.email, contact_number: newPhone || o.contact_number }
+                : o,
+            ),
+            payments: next.payments.map(p => p.order_ref === linkedOrder.order_ref ? { ...p, participant: split.full_name } : p),
+            certificates: next.certificates.map(c => c.order_ref === linkedOrder.order_ref ? { ...c, participant_name: split.full_name } : c),
+          };
+          resolutionText = resolutionText || `Admin manually provisioned separate participant portal ${newPart.participant_ref} ("${split.full_name}") for order ${linkedOrder.order_ref}.`;
+          next = withLog(next, actor, 'participant.created', 'participant', newPart.participant_ref, resolutionText);
+        }
+      }
+
+      next = {
+        ...next,
+        exceptions: next.exceptions.map(x =>
+          x.id === exceptionId
+            ? { ...x, status: 'resolved' as ExceptionStatus, resolution: resolutionText || 'Resolved by admin.' }
+            : x,
+        ),
+      };
+      return withLog(next, actor, 'exception.resolved', 'exception', ex.id, `Exception "${ex.title}" resolved: ${resolutionText || 'Manual admin update'}`);
+    });
+  }, [commit]);
+
   // ── Derived values (counts always reflect real data) ──────
   const participants = useMemo(() => data.participants.map(p => {
     const name = norm(fullName(p));
@@ -2923,7 +3080,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     addParticipant, updateParticipant, deleteParticipant, clearAllData,
     addSupplier, updateSupplier,
     addProgramme, updateProgramme,
-    resolveException, assignException,
+    resolveException, assignException, resolveParticipantException,
     refreshFromCloud, isCloudSyncing, lastCloudSync,
   }), [
     data, participants, programmes, suppliers,
@@ -2935,7 +3092,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     addParticipant, updateParticipant, deleteParticipant, clearAllData,
     addSupplier, updateSupplier,
     addProgramme, updateProgramme,
-    resolveException, assignException,
+    resolveException, assignException, resolveParticipantException,
     refreshFromCloud, isCloudSyncing, lastCloudSync,
   ]);
 

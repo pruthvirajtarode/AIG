@@ -138,12 +138,66 @@ describe('Participant Portal Direct Tracking & Order Deep-Linking', () => {
     expect(html).toContain('CERT-2026-0001');
   });
 
-  it('renders participant sign in card when accessing portal/certificates without active session or order param', () => {
+  it('renders participant sign in card with 3-field Order Name, Contact Number, Email when accessing portal/certificates without active session', () => {
     const html = renderPortalAt('/portal/certificates', <PortalCertificatesPage />);
     expect(html).toContain('Download Your Certificate');
-    expect(html).toContain('Registered Email Address or Order Reference');
+    expect(html).toContain('Order Name');
+    expect(html).toContain('Contact Number');
+    expect(html).toContain('Email Address');
+    expect(html).toContain('Order Reference');
     // Crucial isolation: must NOT leak company certificates to unauthenticated / unselected session
     expect(html).not.toContain('CERT-2026-0001');
+  });
+
+  it('strictly isolates orders sharing the same email and contact number by unique Order Name (Hussain vs Sara)', () => {
+    const sharedData = {
+      ...TEST_DATA,
+      orders: [
+        ...TEST_DATA.orders,
+        {
+          id: 'ord-hussain-id',
+          order_ref: 'ORD-HUSSAIN-01',
+          participant: 'Hussain',
+          email: 'info@daredevildigital.com',
+          contact_number: '88240612',
+          programme: 'Australia to Singapore - Lamb',
+          quantity: 1,
+          total_amount: 345,
+          currency: 'SGD',
+          status: 'confirmed',
+          created_at: '2026-12-01T10:00:00Z',
+        },
+        {
+          id: 'ord-sara-id',
+          order_ref: 'ORD-SARA-02',
+          participant: 'Sara',
+          email: 'info@daredevildigital.com',
+          contact_number: '88240612',
+          programme: 'Uganda - Goat',
+          quantity: 1,
+          total_amount: 165,
+          currency: 'SGD',
+          status: 'pending_payment',
+          created_at: '2026-12-02T10:00:00Z',
+        },
+      ],
+    };
+    localStorage.setItem('aigms-data-v2', JSON.stringify(sharedData));
+
+    // 1. Direct order link for Hussain must NOT show Sara's order even though email & contact match
+    const hussainDirectHtml = renderPortalAt('/portal/orders?order=ORD-HUSSAIN-01', <PortalOrdersPage />);
+    expect(hussainDirectHtml).toContain('ORD-HUSSAIN-01');
+    expect(hussainDirectHtml).not.toContain('ORD-SARA-02');
+
+    // 2. 3-field unique identity session (Order Name + Contact Number + Email) for Hussain
+    localStorage.removeItem('aigms_portal_order_ref');
+    localStorage.setItem('aigms_portal_order_name', 'Hussain');
+    localStorage.setItem('aigms_portal_contact_number', '88240612');
+    localStorage.setItem('aigms_portal_participant_email', 'info@daredevildigital.com');
+
+    const hussain3FieldHtml = renderPortalAt('/portal/orders', <PortalOrdersPage />);
+    expect(hussain3FieldHtml).toContain('ORD-HUSSAIN-01');
+    expect(hussain3FieldHtml).not.toContain('ORD-SARA-02');
   });
 
   it('resolves orders and certificates when participant email is stored in portal session', () => {

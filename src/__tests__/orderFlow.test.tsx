@@ -2257,7 +2257,9 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     expect(o1).toBeDefined();
 
     // 4. Same client orders 10 days later as "Khidr Test" with same email & phone:
-    // Should NOT create blocking identity conflict exception; links to existing participant!
+    // Per updated client rule: do NOT auto-create a new participant portal; preserve Order Name ("Khidr Test")
+    // and trigger an open Participant Exception so Admin has full manual authority.
+    const participantsBefore = ctx.participants.length;
     const exCountBefore = ctx.exceptions.length;
     ctx.addOrder({
       order_ref: 'ORD-KHIDR-02',
@@ -2278,7 +2280,11 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     const o2 = ctx.orders.find(o => o.order_ref === 'ORD-KHIDR-02')!;
     expect(o2).toBeDefined();
     expect(o2.participant_id).toBe(p1.id);
-    expect(ctx.exceptions.length).toBe(exCountBefore); // No new conflict exception created!
+    expect(o2.participant).toBe('Khidr Test');
+    expect(ctx.participants.length).toBe(participantsBefore); // No auto-created portal!
+    expect(ctx.exceptions.length).toBe(exCountBefore + 1); // Triggered inside Exceptions for admin review!
+    expect(ctx.exceptions[0].category).toBe('Participant');
+    expect(ctx.exceptions[0].related_entity_id).toBe('ORD-KHIDR-02');
 
     // 5. Verify updatePayment updates proof_url and advances installment cycle
     const dummyPayment = {
@@ -2603,5 +2609,151 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     expect(standardHtml).toContain('data-template-type="standard"');
     expect(standardHtml).toContain('certificate-gold-rosette-seal');
     expect(standardHtml).toContain('certificate-standard-bottom-border');
+  });
+
+  it('TEST 32: Client Rule — Order-unique portal identity, no auto-portal on matching email + phone with different name (Hussain vs Sara), and full Admin manual exception authority', () => {
+    const store = mountAppDataStore();
+    let ctx = store.getState();
+
+    // Order 1: Hussain (info@daredevildigital.com, 88240612)
+    const ord1 = ctx.addOrder({
+      order_ref: 'ORD-HUSSAIN-01',
+      full_name: 'Hussain',
+      email: 'info@daredevildigital.com',
+      contact_number: '88240612',
+      programme: 'Australia to Singapore - Lamb',
+      programme_country: 'Australia',
+      service_type: 'qurban',
+      payment_method: 'paynow',
+      delivery_portion: 'full',
+      delivery_address: '10 Anson Rd #10-10, Singapore 079903',
+      quantity: 1,
+      total_amount: 345,
+      qurban_entries: [{ qurban_name_holder: 'Hussain', delivery_portion: 'full' }],
+    });
+
+    ctx = store.getState();
+    const hussainPart = ctx.participants.find(p => p.email === 'info@daredevildigital.com')!;
+    expect(hussainPart).toBeDefined();
+    expect(hussainPart.portal_access).toBe(true);
+    expect(ord1.participant).toBe('Hussain');
+    const participantCountAfterOrder1 = ctx.participants.length;
+
+    // Order 2: Sara (SAME email info@daredevildigital.com & SAME phone 88240612, DIFFERENT name Sara)
+    const ord2 = ctx.addOrder({
+      order_ref: 'ORD-SARA-02',
+      full_name: 'Sara',
+      email: 'info@daredevildigital.com',
+      contact_number: '88240612',
+      programme: 'Uganda - Goat',
+      programme_country: 'Uganda',
+      service_type: 'qurban',
+      payment_method: 'paynow',
+      quantity: 1,
+      total_amount: 165,
+      qurban_entries: [{ qurban_name_holder: 'Sara' }],
+    });
+
+    ctx = store.getState();
+    // 1. Must NOT auto-create a second participant portal when email & phone match!
+    expect(ctx.participants.length).toBe(participantCountAfterOrder1);
+    const storedOrd2 = ctx.orders.find(o => o.id === ord2.id)!;
+    expect(storedOrd2.participant).toBe('Sara');
+    expect(storedOrd2.participant_id).toBe(hussainPart.id);
+
+    // 2. Must trigger an open HIGH-severity Participant Exception for admin review
+    const mismatchEx = ctx.exceptions.find(
+      ex => ex.category === 'Participant' && ex.related_entity_id === 'ORD-SARA-02',
+    )!;
+    expect(mismatchEx).toBeDefined();
+    expect(mismatchEx.severity).toBe('high');
+    expect(mismatchEx.status).toBe('open');
+    expect(mismatchEx.description).toContain('Sara');
+    expect(mismatchEx.description).toContain('Hussain');
+
+    // 3. Admin Manual Action A: Manual edit of order details & resolve
+    ctx.resolveParticipantException(mismatchEx.id, {
+      mode: 'update_order',
+      orderName: 'Sara Hussain',
+      contactNumber: '+65 8824 0612',
+      email: 'info@daredevildigital.com',
+      notes: 'Confirmed wife booking under family email',
+    });
+
+    ctx = store.getState();
+    expect(ctx.orders.find(o => o.id === ord2.id)?.participant).toBe('Sara Hussain');
+    expect(ctx.exceptions.find(ex => ex.id === mismatchEx.id)?.status).toBe('resolved');
+    expect(ctx.participants.length).toBe(participantCountAfterOrder1);
+
+    // 4. Order 3: Another different name ("Zayd") on same email & phone -> Admin manually creates separate portal
+    const ord3 = ctx.addOrder({
+      order_ref: 'ORD-ZAYD-03',
+      full_name: 'Zayd',
+      email: 'info@daredevildigital.com',
+      contact_number: '88240612',
+      programme: 'Uganda - Goat',
+      programme_country: 'Uganda',
+      service_type: 'qurban',
+      payment_method: 'paynow',
+      quantity: 1,
+      total_amount: 165,
+      qurban_entries: [{ qurban_name_holder: 'Zayd' }],
+    });
+
+    ctx = store.getState();
+    expect(ctx.participants.length).toBe(participantCountAfterOrder1); // Still NOT auto-created
+    const zaydEx = ctx.exceptions.find(
+      ex => ex.category === 'Participant' && ex.related_entity_id === 'ORD-ZAYD-03',
+    )!;
+    expect(zaydEx).toBeDefined();
+    expect(zaydEx.status).toBe('open');
+
+    // Admin exercises full authority to manually create a dedicated separate portal for Zayd
+    ctx.resolveParticipantException(zaydEx.id, {
+      mode: 'create_separate_portal',
+      orderName: 'Zayd',
+      contactNumber: '88240612',
+      email: 'info@daredevildigital.com',
+    });
+
+    ctx = store.getState();
+    expect(ctx.participants.length).toBe(participantCountAfterOrder1 + 1);
+    const zaydOrder = ctx.orders.find(o => o.id === ord3.id)!;
+    const zaydPart = ctx.participants.find(p => p.id === zaydOrder.participant_id)!;
+    expect(zaydPart).toBeDefined();
+    expect(zaydPart.id).not.toBe(hussainPart.id);
+    expect(zaydPart.first_name).toBe('Zayd');
+    expect(zaydPart.portal_access).toBe(true);
+    expect(ctx.exceptions.find(ex => ex.id === zaydEx.id)?.status).toBe('resolved');
+
+    // 5. Order 4: Another different name ("Amina") -> Admin links under existing portal (no new portal)
+    const countBeforeOrder4 = ctx.participants.length;
+    const ord4 = ctx.addOrder({
+      order_ref: 'ORD-AMINA-04',
+      full_name: 'Amina',
+      email: 'info@daredevildigital.com',
+      contact_number: '88240612',
+      programme: 'Uganda - Goat',
+      programme_country: 'Uganda',
+      service_type: 'qurban',
+      payment_method: 'paynow',
+      quantity: 1,
+      total_amount: 165,
+      qurban_entries: [{ qurban_name_holder: 'Amina' }],
+    });
+    ctx = store.getState();
+    const aminaEx = ctx.exceptions.find(
+      ex => ex.category === 'Participant' && ex.related_entity_id === 'ORD-AMINA-04',
+    )!;
+    expect(aminaEx).toBeDefined();
+
+    ctx.resolveParticipantException(aminaEx.id, {
+      mode: 'link_existing',
+      orderName: 'Hussain',
+    });
+    ctx = store.getState();
+    expect(ctx.participants.length).toBe(countBeforeOrder4);
+    expect(ctx.orders.find(o => o.id === ord4.id)?.participant).toBe('Hussain');
+    expect(ctx.exceptions.find(ex => ex.id === aminaEx.id)?.status).toBe('resolved');
   });
 });

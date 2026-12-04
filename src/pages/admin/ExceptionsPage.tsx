@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { AlertTriangle, Search, CheckCircle2, Clock, X, User } from 'lucide-react';
+import { Search, CheckCircle2, Clock, X, User, ShieldCheck, UserPlus, Link2, Save } from 'lucide-react';
 import { formatRelativeTime } from '@/lib/utils';
 import type { ExceptionSeverity, ExceptionStatus } from '@/lib/database.types';
 import { useToast } from '@/contexts/ToastContext';
-import { useAppData, type AppException as ExceptionItem } from '@/contexts/AppDataContext';
+import {
+  useAppData,
+  type AppException as ExceptionItem,
+  type AppOrder,
+  type AppParticipant,
+} from '@/contexts/AppDataContext';
+import { participantFullName } from '@/lib/orderRules';
 
 const SEVERITY_BADGE: Record<ExceptionSeverity, string> = {
   low:      'badge-blue',
@@ -29,16 +35,54 @@ const STATUS_LABEL: Record<ExceptionStatus, string> = {
   escalated:   'Escalated',
 };
 
-
-function ExceptionModal({ exception: ex, onClose, onResolve, onAssign }: {
+function ExceptionModal({
+  exception: ex,
+  orders,
+  participants,
+  onClose,
+  onResolve,
+  onAssign,
+  onResolveParticipant,
+}: {
   exception: ExceptionItem;
+  orders: AppOrder[];
+  participants: AppParticipant[];
   onClose: () => void;
   onResolve: (id: string, resolution?: string) => void;
   onAssign: (id: string, person: string) => void;
+  onResolveParticipant: (
+    exceptionId: string,
+    action: {
+      mode: 'update_order' | 'link_existing' | 'create_separate_portal';
+      orderName?: string;
+      email?: string;
+      contactNumber?: string;
+      notes?: string;
+    },
+  ) => void;
 }) {
   const { toast } = useToast();
   const [assignee, setAssignee] = useState(ex.assigned_to || '');
   const [resolutionNotes, setResolutionNotes] = useState('');
+
+  // Locate linked order & existing participant for Participant exceptions
+  const refFromTitle = ex.title.match(/\((ORD-[A-Z0-9-]+)\)/i)?.[1] || '';
+  const targetOrderRef = ex.related_entity === 'order' ? ex.related_entity_id : refFromTitle;
+  const linkedOrder = targetOrderRef
+    ? orders.find(o => o.order_ref.toUpperCase() === targetOrderRef.toUpperCase())
+    : undefined;
+  const existingParticipant = linkedOrder?.participant_id
+    ? participants.find(p => p.id === linkedOrder.participant_id)
+    : undefined;
+  const existingParticipantName = existingParticipant ? participantFullName(existingParticipant) : '';
+
+  const [editOrderName, setEditOrderName] = useState(linkedOrder?.participant || '');
+  const [editPhone, setEditPhone] = useState(linkedOrder?.contact_number || '');
+  const [editEmail, setEditEmail] = useState(linkedOrder?.email || '');
+
+  const isActionable = ex.status === 'open' || ex.status === 'in_progress';
+  const showParticipantControls = isActionable && ex.category === 'Participant' && Boolean(linkedOrder);
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal modal-lg" onClick={e => e.stopPropagation()}>
@@ -74,7 +118,162 @@ function ExceptionModal({ exception: ex, onClose, onResolve, onAssign }: {
             ))}
           </div>
 
-          {(ex.status === 'open' || ex.status === 'in_progress') ? (
+          {/* Admin Manual Resolution Panel for Participant / Order Name Mismatch Exceptions */}
+          {showParticipantControls && linkedOrder && (
+            <div
+              style={{
+                marginTop: '1.25rem',
+                padding: '1rem',
+                background: 'rgba(212, 168, 50, 0.06)',
+                border: '1px solid rgba(212, 168, 50, 0.3)',
+                borderRadius: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                <ShieldCheck size={16} color="#d4a832" />
+                <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#f5d77a' }}>
+                  Admin Manual Resolution — Full Authority ({linkedOrder.order_ref})
+                </div>
+              </div>
+
+              {existingParticipant && (
+                <div
+                  style={{
+                    fontSize: '0.8rem',
+                    color: 'var(--text-secondary)',
+                    padding: '0.625rem 0.75rem',
+                    background: 'rgba(255,255,255,0.04)',
+                    borderRadius: 8,
+                    marginBottom: '0.9rem',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  <strong>Existing Participant Portal:</strong> {existingParticipantName} ({existingParticipant.participant_ref}) ·{' '}
+                  {existingParticipant.email} · {existingParticipant.phone || existingParticipant.contact_number}
+                </div>
+              )}
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                  gap: '0.75rem',
+                  marginBottom: '0.9rem',
+                }}
+              >
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="ex-edit-order-name">Order Name</label>
+                  <input
+                    id="ex-edit-order-name"
+                    type="text"
+                    className="form-input"
+                    value={editOrderName}
+                    onChange={e => setEditOrderName(e.target.value)}
+                    placeholder="Order participant name"
+                  />
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="ex-edit-contact">Contact Number</label>
+                  <input
+                    id="ex-edit-contact"
+                    type="tel"
+                    className="form-input"
+                    value={editPhone}
+                    onChange={e => setEditPhone(e.target.value)}
+                    placeholder="Contact number"
+                  />
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="ex-edit-email">Email Address</label>
+                  <input
+                    id="ex-edit-email"
+                    type="email"
+                    className="form-input"
+                    value={editEmail}
+                    onChange={e => setEditEmail(e.target.value)}
+                    placeholder="Email address"
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ gap: '0.4rem' }}
+                  onClick={() => {
+                    if (!editOrderName.trim()) {
+                      toast('warning', 'Order Name required', 'Please enter an Order Name before saving.');
+                      return;
+                    }
+                    onResolveParticipant(ex.id, {
+                      mode: 'update_order',
+                      orderName: editOrderName.trim(),
+                      contactNumber: editPhone.trim(),
+                      email: editEmail.trim(),
+                      notes: resolutionNotes.trim() || undefined,
+                    });
+                    toast('success', 'Order updated & exception resolved ✓', `${linkedOrder.order_ref} updated manually by admin.`);
+                    onClose();
+                  }}
+                >
+                  <Save size={13} /> Save Manual Edit &amp; Resolve
+                </button>
+
+                {existingParticipant && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ gap: '0.4rem' }}
+                    onClick={() => {
+                      onResolveParticipant(ex.id, {
+                        mode: 'link_existing',
+                        orderName: existingParticipantName,
+                        notes: resolutionNotes.trim() || undefined,
+                      });
+                      toast(
+                        'success',
+                        'Linked to existing portal ✓',
+                        `${linkedOrder.order_ref} linked under "${existingParticipantName}" (no separate portal created).`,
+                      );
+                      onClose();
+                    }}
+                  >
+                    <Link2 size={13} /> Link to Existing Portal ({existingParticipantName})
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ gap: '0.4rem', borderColor: 'rgba(212,168,50,0.45)', color: '#f5d77a' }}
+                  onClick={() => {
+                    if (!editOrderName.trim()) {
+                      toast('warning', 'Order Name required', 'Please enter a name for the new participant portal.');
+                      return;
+                    }
+                    onResolveParticipant(ex.id, {
+                      mode: 'create_separate_portal',
+                      orderName: editOrderName.trim(),
+                      contactNumber: editPhone.trim(),
+                      email: editEmail.trim(),
+                      notes: resolutionNotes.trim() || undefined,
+                    });
+                    toast(
+                      'success',
+                      'Separate participant portal created ✓',
+                      `Dedicated portal provisioned for "${editOrderName.trim()}" on ${linkedOrder.order_ref}.`,
+                    );
+                    onClose();
+                  }}
+                >
+                  <UserPlus size={13} /> Create Separate Portal for {editOrderName.trim() || 'Order'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isActionable ? (
             <div style={{ marginTop: '1.25rem' }}>
               <div className="form-group" style={{ marginBottom: '0.75rem' }}>
                 <label className="form-label">Resolution Notes</label>
@@ -95,7 +294,7 @@ function ExceptionModal({ exception: ex, onClose, onResolve, onAssign }: {
         </div>
         <div className="modal-footer">
           <button className="btn btn-secondary" onClick={onClose}>Close</button>
-          {(ex.status === 'open' || ex.status === 'in_progress') && (
+          {isActionable && (
             <>
               <button className="btn btn-secondary" style={{ gap: '0.5rem' }}
                 onClick={() => {
@@ -124,7 +323,14 @@ function ExceptionModal({ exception: ex, onClose, onResolve, onAssign }: {
 
 export function ExceptionsPage() {
   usePageTitle('Exceptions');
-  const { exceptions, resolveException: ctxResolve, assignException: ctxAssign } = useAppData();
+  const {
+    exceptions,
+    orders,
+    participants,
+    resolveException: ctxResolve,
+    assignException: ctxAssign,
+    resolveParticipantException: ctxResolveParticipant,
+  } = useAppData();
   const [search, setSearch] = useState('');
   const [severityFilter, setSeverityFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('open');
@@ -145,15 +351,18 @@ export function ExceptionsPage() {
       {selected && (
         <ExceptionModal
           exception={selected}
+          orders={orders}
+          participants={participants}
           onClose={() => setSelected(null)}
           onResolve={resolveException}
           onAssign={assignException}
+          onResolveParticipant={ctxResolveParticipant}
         />
       )}
 
       <div className="page-header">
         <h1 className="page-title">Exceptions</h1>
-        <p className="page-subtitle">Track and resolve operational exceptions</p>
+        <p className="page-subtitle">Track, manually edit, and resolve operational &amp; participant exceptions</p>
       </div>
 
       {/* Stats */}
