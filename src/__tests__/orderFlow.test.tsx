@@ -21,11 +21,13 @@ import {
   getProgrammeShareMetadata,
   isAustraliaToSingaporeProgramme,
   isAustraliaToPalestineProgramme,
+  isAustraliaToPalestineLambOrSheep,
   isAustraliaOriginProgramme,
   isPortionSupportedProgramme,
   isBreedingProgramme,
   isIndonesiaProgramme,
   isDeliveryAddressRequired,
+  orderNeedsSgDeliveryAddress,
   normaliseEmail,
   normaliseName,
   normalisePhone,
@@ -2397,11 +2399,14 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
   });
 
   it('TEST 29: Delivery Address in order section ONLY for AU to SG deliveries (persisted, synced to deliveries, hidden for non-AU-SG)', async () => {
-    // 1. Rule checks: isDeliveryAddressRequired should return true ONLY for Australia -> Singapore deliveries
+    // 1. Rule checks: isDeliveryAddressRequired returns true for AU -> SG (non-nil) AND AU -> Palestine Lamb/Sheep (1/3 or 2/3)
     expect(isDeliveryAddressRequired('Australia to Singapore - Lamb', 'Australia', 'full')).toBe(true);
     expect(isDeliveryAddressRequired('Australia to Singapore - Sheep', 'Australia', 'one_third')).toBe(true);
     expect(isDeliveryAddressRequired('Australia to Singapore - Lamb', 'Australia', 'nil')).toBe(false);
-    expect(isDeliveryAddressRequired('Australia to Palestine - Lamb', 'Palestine', 'one_third')).toBe(false);
+    expect(isDeliveryAddressRequired('Australia to Palestine - Lamb', 'Palestine', 'one_third')).toBe(true);
+    expect(isDeliveryAddressRequired('Australia to Palestine - Sheep', 'Palestine', 'two_thirds')).toBe(true);
+    expect(isDeliveryAddressRequired('Australia to Palestine - Lamb', 'Palestine', 'nil')).toBe(false);
+    expect(isDeliveryAddressRequired('Australia to Palestine - Cattle (1/7)', 'Palestine', 'one_third')).toBe(false);
     expect(isDeliveryAddressRequired('Indonesia - Breeding Programme', 'Indonesia')).toBe(false);
     expect(isDeliveryAddressRequired('Uganda - Goat', 'Uganda')).toBe(false);
 
@@ -2755,5 +2760,131 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     expect(ctx.participants.length).toBe(countBeforeOrder4);
     expect(ctx.orders.find(o => o.id === ord4.id)?.participant).toBe('Hussain');
     expect(ctx.exceptions.find(ex => ex.id === aminaEx.id)?.status).toBe('resolved');
+  });
+
+  it('TEST 33: Australia to Palestine (Lamb/Sheep only) conditional SG delivery address and direct Order Status selection', () => {
+    // 1. Only Lamb and Sheep in Australia -> Palestine support SG delivery portions (1/3 or 2/3); Cattle does not
+    expect(isAustraliaToPalestineLambOrSheep('Australia to Palestine - Lamb', 'Palestine')).toBe(true);
+    expect(isAustraliaToPalestineLambOrSheep('Australia to Palestine - Sheep', 'Palestine')).toBe(true);
+    expect(isAustraliaToPalestineLambOrSheep('Australia to Palestine - Cattle (1/7)', 'Palestine')).toBe(false);
+
+    expect(isPortionSupportedProgramme('Australia to Palestine - Lamb', 'Palestine')).toBe(true);
+    expect(isPortionSupportedProgramme('Australia to Palestine - Sheep', 'Palestine')).toBe(true);
+    expect(isPortionSupportedProgramme('Australia to Palestine - Cattle (1/7)', 'Palestine')).toBe(false);
+
+    // 2. Conditional SG delivery address helper
+    expect(orderNeedsSgDeliveryAddress('Australia to Palestine - Sheep', 'Palestine', ['one_third'])).toBe(true);
+    expect(orderNeedsSgDeliveryAddress('Australia to Palestine - Sheep', 'Palestine', ['two_thirds'])).toBe(true);
+    expect(orderNeedsSgDeliveryAddress('Australia to Palestine - Sheep', 'Palestine', ['nil', 'two_thirds'])).toBe(true);
+    expect(orderNeedsSgDeliveryAddress('Australia to Palestine - Sheep', 'Palestine', ['nil'])).toBe(false);
+    expect(orderNeedsSgDeliveryAddress('Australia to Palestine - Sheep', 'Palestine', [null])).toBe(false);
+    expect(orderNeedsSgDeliveryAddress('Australia to Palestine - Cattle (1/7)', 'Palestine', ['one_third'])).toBe(false);
+
+    // 3. Validation enforces SG address when 1/3 or 2/3 is chosen on AU -> Palestine Sheep/Lamb
+    const palMissingAddr = validateOrderCandidate(
+      {
+        order_ref: 'ORD-PAL-SG-01',
+        full_name: 'Khidr Test',
+        email: 'khidr@example.com',
+        contact_number: '+65 9712 3295',
+        programme: 'Australia to Palestine - Sheep',
+        programme_country: 'Palestine',
+        service_type: 'qurban',
+        payment_method: 'paynow',
+        delivery_portion: 'two_thirds',
+        quantity: 1,
+        total_amount: 335,
+        qurban_entries: [{ qurban_name_holder: 'kt1', delivery_portion: 'two_thirds' }],
+      },
+      { requireDeliveryAddress: true },
+    );
+    expect(palMissingAddr.valid).toBe(false);
+    if (!palMissingAddr.valid) {
+      expect(palMissingAddr.error).toContain('Delivery Address (Singapore) is required');
+    }
+
+    // NIL (all portion going to Palestine) does NOT require an address
+    const palNilNoAddr = validateOrderCandidate(
+      {
+        order_ref: 'ORD-PAL-NIL-01',
+        full_name: 'Khidr Test',
+        email: 'khidr@example.com',
+        contact_number: '+65 9712 3295',
+        programme: 'Australia to Palestine - Sheep',
+        programme_country: 'Palestine',
+        service_type: 'qurban',
+        payment_method: 'paynow',
+        delivery_portion: 'nil',
+        quantity: 1,
+        total_amount: 335,
+        qurban_entries: [{ qurban_name_holder: 'kt1', delivery_portion: 'nil' }],
+      },
+      { requireDeliveryAddress: true },
+    );
+    expect(palNilNoAddr.valid).toBe(true);
+
+    // 4. Persistence and delivery sync in AppDataContext
+    const store = mountAppDataStore();
+    let ctx = store.getState();
+    const palSheep = ctx.programmes.find(p => p.name === 'Australia to Palestine - Sheep')!;
+    const palCattle = ctx.programmes.find(p => p.name === 'Australia to Palestine - Cattle (1/7)')!;
+
+    const createdSgPortionOrder = ctx.addOrder({
+      order_ref: 'ORD-10015',
+      full_name: 'Khidr Test',
+      email: 'khidr@example.com',
+      contact_number: '+65 9712 3295',
+      delivery_address: 'Blk 512 Pasir Ris St 52 #06-18, Singapore 510512',
+      programme: palSheep.name,
+      programme_id: palSheep.id,
+      programme_country: palSheep.country,
+      service_type: 'qurban',
+      payment_method: 'paynow',
+      delivery_portion: 'two_thirds',
+      quantity: 1,
+      total_amount: palSheep.price_per_share,
+      currency: palSheep.currency,
+      qurban_entries: [{ qurban_name_holder: 'kt1', delivery_portion: 'two_thirds' }],
+    });
+
+    ctx = store.getState();
+    expect(createdSgPortionOrder.delivery_address).toBe('Blk 512 Pasir Ris St 52 #06-18, Singapore 510512');
+
+    // Direct status jump (no forced linear Advance step): pending_payment -> delivery_scheduled
+    ctx.updateOrderStatus(createdSgPortionOrder.id, 'delivery_scheduled');
+    ctx = store.getState();
+    expect(ctx.orders.find(o => o.id === createdSgPortionOrder.id)?.status).toBe('delivery_scheduled');
+    const syncedDel = ctx.deliveries.find(d => d.order_ref === 'ORD-10015');
+    expect(syncedDel).toBeDefined();
+    expect(syncedDel?.address).toBe('Blk 512 Pasir Ris St 52 #06-18, Singapore 510512');
+
+    // Switching portion to NIL clears delivery_address to null
+    ctx.updateOrder(createdSgPortionOrder.id, {
+      delivery_portion: 'nil',
+      qurban_entries: [{ qurban_name_holder: 'kt1', delivery_portion: 'nil' }],
+    });
+    ctx = store.getState();
+    expect(ctx.orders.find(o => o.id === createdSgPortionOrder.id)?.delivery_address).toBeNull();
+
+    // Cattle (1/7) in Australia -> Palestine clears both delivery_portion and delivery_address
+    const createdCattleOrder = ctx.addOrder({
+      order_ref: 'ORD-PAL-CATTLE-01',
+      full_name: 'Palestine Cattle Donor',
+      email: 'cattle@example.com',
+      contact_number: '+65 9811 2233',
+      delivery_address: 'Should be ignored for cattle',
+      programme: palCattle.name,
+      programme_id: palCattle.id,
+      programme_country: palCattle.country,
+      service_type: 'qurban',
+      payment_method: 'paynow',
+      delivery_portion: 'one_third',
+      quantity: 1,
+      total_amount: palCattle.price_per_share,
+      currency: palCattle.currency,
+      qurban_entries: [{ qurban_name_holder: 'Cattle Holder', delivery_portion: 'one_third' }],
+    });
+    expect(createdCattleOrder.delivery_portion).toBeNull();
+    expect(createdCattleOrder.delivery_address).toBeNull();
   });
 });

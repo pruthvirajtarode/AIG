@@ -26,7 +26,6 @@ import {
   formatPaymentMethod,
   formatServiceType,
   getProgrammeShareMetadata,
-  isAustraliaToSingaporeProgramme,
   isBreedingProgramme,
   nextOrderRef,
   normaliseEmail,
@@ -34,6 +33,7 @@ import {
   normaliseOrderRef,
   normalisePhone,
   normaliseProgrammeMatch,
+  orderNeedsSgDeliveryAddress,
   participantFullName,
   participantsMatch,
   selectCertificateTemplate,
@@ -1385,7 +1385,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           }
         : {}),
       delivery_portion: validation.normalizedPortion,
-      delivery_address: isAustraliaToSingaporeProgramme(canonicalProgramme, canonicalCountry)
+      delivery_address: orderNeedsSgDeliveryAddress(canonicalProgramme, canonicalCountry, validation.normalizedPortions)
         ? (input.delivery_address?.trim() || null)
         : null,
       quantity: input.quantity,
@@ -1828,8 +1828,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const nextIsAuSg = isAustraliaToSingaporeProgramme(nextProgramme, nextCountry);
-      const nextDeliveryAddress = nextIsAuSg
+      const nextNeedsSgAddress = orderNeedsSgDeliveryAddress(nextProgramme, nextCountry, validation.normalizedPortions);
+      const nextDeliveryAddress = nextNeedsSgAddress
         ? (patch.delivery_address !== undefined ? patch.delivery_address?.trim() || null : cur.delivery_address)
         : null;
 

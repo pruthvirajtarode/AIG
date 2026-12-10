@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import {
   Search, Plus, X, ChevronDown, ChevronUp, CheckCircle2,
@@ -18,13 +18,13 @@ import {
   formatPaymentMethod,
   formatServiceType,
   isAustraliaToPalestineProgramme,
-  isAustraliaToSingaporeProgramme,
   isBreedingProgramme,
   isIndonesiaProgramme,
   isPortionSupportedProgramme,
   nextOrderRef,
   normaliseOrderRef,
   normaliseProgrammeMatch,
+  orderNeedsSgDeliveryAddress,
   participantsMatch,
   summarizeOrderPortions,
   validateOrderCandidate,
@@ -41,27 +41,6 @@ import {
   type UpdateOrderInput,
   type QurbanEntry,
 } from '@/contexts/AppDataContext';
-
-const NEXT_STATUSES: Partial<Record<OrderStatus, OrderStatus>> = {
-  draft:                 'pending_payment',
-  pending_payment:       'payment_submitted',
-  payment_submitted:     'payment_verified',
-  payment_under_review:  'payment_verified',
-  payment_rejected:      'pending_payment',
-  payment_verified:      'confirmed',
-  confirmed:             'animal_allocated',
-  animal_allocated:      'qurban_complete',
-  animal_growing:        'final_inspection',
-  final_inspection:      'qurban_complete',
-  qurban_complete:       'delivery_scheduled',
-  processing:            'shipped',
-  shipped:               'arrived',
-  arrived:               'delivery_scheduled',
-  delivery_scheduled:    'out_for_delivery',
-  out_for_delivery:      'delivered',
-  delivered:             'certificate_generated',
-  certificate_generated: 'completed',
-};
 
 /** Statuses offered in the "Update Status" picker, in lifecycle order. */
 const PICKER_STATUSES: OrderStatus[] = [
@@ -144,7 +123,10 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
   const { animals, payments, programmes, recordInstallmentPayment, sendInstallmentReminder } = useAppData();
   const { toast } = useToast();
   const [reminding, setReminding] = useState(false);
-  const nextStatus = NEXT_STATUSES[order.status];
+  const [selectedStatus, setSelectedStatus] = useState<OrderStatus>(order.status);
+  useEffect(() => {
+    setSelectedStatus(order.status);
+  }, [order.id, order.status]);
   const isCancellable = order.status !== 'cancelled';
   const isDeletable = ['cancelled', 'draft', 'pending_payment', 'payment_rejected'].includes(order.status);
   const orderAnimals = useMemo(
@@ -156,9 +138,14 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
   );
   const linkedPayment = payments.find(p => p.order_ref === order.order_ref);
   const payStatus = derivePaymentStatus(order, linkedPayment);
-  const isAuSg = isAustraliaToSingaporeProgramme(order.programme, order.programme_country);
   const isAuPal = isAustraliaToPalestineProgramme(order.programme, order.programme_country);
   const supportsPortion = isPortionSupportedProgramme(order.programme, order.programme_country);
+  const needsSgAddress = orderNeedsSgDeliveryAddress(
+    order.programme,
+    order.programme_country,
+    orderAnimals.map(a => a.delivery_portion),
+    order.delivery_portion,
+  );
   const matchedProg = programmes.find(
     p => (order.programme_id && p.id === order.programme_id) || normaliseProgrammeMatch(p.name) === normaliseProgrammeMatch(order.programme),
   );
@@ -244,7 +231,7 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
                   </div>
                 </div>
               )}
-              {isAuSg && (
+              {(needsSgAddress || Boolean(order.delivery_address)) && (
                 <div className="detail-row" style={{ gridColumn: '1 / -1' }} data-testid="detail-delivery-address-row">
                   <div className="detail-key">Delivery Address (Singapore)</div>
                   <div className="detail-val" style={{ color: order.delivery_address ? 'var(--text-primary)' : 'var(--text-muted)' }}>
@@ -453,20 +440,57 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
             )}
           </div>
 
-          {nextStatus && (
-            <div style={{
+          {/* DIRECT STATUS SELECTOR */}
+          <div
+            data-testid="detail-status-picker"
+            style={{
               marginTop: '1.25rem',
               padding: '0.875rem 1rem',
-              background: 'rgba(47,168,118,0.07)',
-              border: '1px solid rgba(47,168,118,0.15)',
+              background: 'var(--surface-900)',
+              border: '1px solid var(--border-subtle)',
               borderRadius: 10,
-              fontSize: '0.875rem',
-              color: 'var(--text-secondary)',
-            }}>
-              <strong style={{ color: 'var(--aig-green-300)' }}>Next step:</strong>{' '}
-              Advance to <strong>{label(nextStatus)}</strong>
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.625rem' }}>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--aig-green-400)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                Update Order Status
+              </div>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                Choose any status to update directly
+              </span>
             </div>
-          )}
+            <div className="status-picker-grid">
+              {PICKER_STATUSES.map(s => (
+                <button
+                  key={s}
+                  type="button"
+                  data-testid={`detail-status-option-${s}`}
+                  onClick={() => setSelectedStatus(s)}
+                  style={{
+                    padding: '0.525rem 0.7rem',
+                    borderRadius: 8,
+                    border: selectedStatus === s ? '1px solid var(--aig-green-400)' : '1px solid var(--border-subtle)',
+                    background: selectedStatus === s ? 'rgba(47,168,118,0.12)' : 'var(--surface-800)',
+                    color: selectedStatus === s ? 'var(--aig-green-200)' : s === 'cancelled' ? '#f87171' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    fontSize: '0.8rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                  }}
+                >
+                  {selectedStatus === s && <CheckCircle2 size={13} />}
+                  {label(s)}
+                </button>
+              ))}
+            </div>
+            {selectedStatus !== order.status && syncSummary(selectedStatus) && (
+              <div style={{ marginTop: '0.75rem', fontSize: '0.78rem', color: 'var(--text-muted)', padding: '0.5rem 0.75rem', background: 'var(--surface-800)', borderRadius: 8 }}>
+                {syncSummary(selectedStatus)}
+              </div>
+            )}
+          </div>
         </div>
         <div className="modal-footer" style={{ flexWrap: 'wrap' }}>
           <button className="btn btn-secondary" onClick={onClose}>Close</button>
@@ -479,16 +503,20 @@ function OrderDetailModal({ order, onClose, onEdit, onStatusChange, onCancel, on
               <Edit3 size={14} /> Edit Order
             </button>
           )}
-          {nextStatus && (
-            <button
-              className="btn btn-outline-green"
-              onClick={() => { onStatusChange(order.id, nextStatus); onClose(); }}
-              style={{ gap: '0.5rem' }}
-            >
-              <RefreshCw size={14} />
-              Advance to {label(nextStatus)}
-            </button>
-          )}
+          <button
+            className="btn btn-primary"
+            disabled={selectedStatus === order.status}
+            data-testid="detail-apply-status-btn"
+            onClick={() => {
+              onStatusChange(order.id, selectedStatus);
+              toast('success', 'Status updated!', `${order.order_ref} → ${label(selectedStatus)}. ${syncSummary(selectedStatus)}`);
+              onClose();
+            }}
+            style={{ gap: '0.5rem' }}
+          >
+            <RefreshCw size={14} />
+            Update Status
+          </button>
           {isCancellable && (
             <button
               className="btn"
@@ -614,10 +642,16 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
 
   const selectedProg = activeProgrammes.find(p => p.id === programmeId);
   const isIndonesia = selectedProg ? isIndonesiaProgramme(selectedProg.name, selectedProg.country) : false;
-  const isAuSg = selectedProg ? isAustraliaToSingaporeProgramme(selectedProg.name, selectedProg.country) : false;
   const isAuPal = selectedProg ? isAustraliaToPalestineProgramme(selectedProg.name, selectedProg.country) : false;
   const supportsPortions = selectedProg
     ? isPortionSupportedProgramme(selectedProg.name, selectedProg.country)
+    : false;
+  const needsSgAddress = selectedProg
+    ? orderNeedsSgDeliveryAddress(
+        selectedProg.name,
+        selectedProg.country,
+        qurbanEntries.map(e => e.delivery_portion),
+      )
     : false;
 
   // Live participant match preview (Full Name + Email + Contact Number)
@@ -699,12 +733,14 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
       setInstallmentsPaid(0);
     }
     const nextSupportsPortions = prog ? isPortionSupportedProgramme(prog.name, prog.country) : false;
+    const nextIsAuPal = prog ? isAustraliaToPalestineProgramme(prog.name, prog.country) : false;
     if (!nextSupportsPortions) {
       setQurbanEntries(prev => prev.map(e => ({ ...e, delivery_portion: null })));
-    }
-    const nextIsAuSg = prog ? isAustraliaToSingaporeProgramme(prog.name, prog.country) : false;
-    if (!nextIsAuSg) {
       setDeliveryAddress('');
+    } else if (nextIsAuPal) {
+      setQurbanEntries(prev =>
+        prev.map(e => (e.delivery_portion === 'full' ? { ...e, delivery_portion: null } : e)),
+      );
     }
   };
 
@@ -750,10 +786,15 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
       delivery_portion: supportsPortions ? (q.delivery_portion ?? null) : null,
     }));
 
-    const isAuSg = isAustraliaToSingaporeProgramme(prog.name, prog.country);
-    const hasDeliveredPortion = preparedEntries.some(e => e.delivery_portion !== 'nil');
-    if (isAuSg && hasDeliveredPortion && !deliveryAddress.trim()) {
-      const msg = 'Delivery Address (Singapore) is required for Australia to Singapore deliveries.';
+    const requiresSgAddress = orderNeedsSgDeliveryAddress(
+      prog.name,
+      prog.country,
+      preparedEntries.map(e => e.delivery_portion),
+    );
+    if (requiresSgAddress && !deliveryAddress.trim()) {
+      const msg = isAuPal
+        ? 'Delivery Address (Singapore) is required when 1/3 or 2/3 portion is delivered to Singapore.'
+        : 'Delivery Address (Singapore) is required for Australia to Singapore deliveries.';
       setFormError(msg);
       toast('error', 'Validation', msg);
       return;
@@ -765,7 +806,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
         full_name: fullName,
         email,
         contact_number: contactNumber,
-        delivery_address: isAuSg ? (deliveryAddress.trim() || null) : null,
+        delivery_address: requiresSgAddress ? (deliveryAddress.trim() || null) : null,
         programme: prog.name,
         programme_id: prog.id,
         programme_country: prog.country,
@@ -779,6 +820,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
       {
         existingOrderRefs: orders.map(o => o.order_ref),
         knownProgrammes: programmes,
+        requireDeliveryAddress: true,
       },
     );
 
@@ -804,7 +846,7 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
         installment_count: paymentMethod === 'installment' ? installmentCount : undefined,
         installments_paid: paymentMethod === 'installment' ? installmentsPaid : undefined,
         delivery_portion: validation.normalizedPortion,
-        delivery_address: isAuSg ? (deliveryAddress.trim() || null) : null,
+        delivery_address: requiresSgAddress ? (deliveryAddress.trim() || null) : null,
         quantity: parsedQty,
         total_amount: unitPrice * parsedQty,
         currency: prog.currency ?? 'SGD',
@@ -1238,31 +1280,6 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                   />
                 </div>
 
-                {/* Delivery Address (Singapore) - ONLY for Australia to Singapore deliveries */}
-                {isAuSg && (
-                  <div className="form-group" style={{ gridColumn: '1 / -1' }} data-testid="delivery-address-group">
-                    <label className="form-label" htmlFor="order-delivery-address" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span>Delivery Address (Singapore) *</span>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--aig-green-300)', fontWeight: 500 }}>
-                        Required for AU → SG door-to-door delivery
-                      </span>
-                    </label>
-                    <textarea
-                      id="order-delivery-address"
-                      data-testid="order-delivery-address-input"
-                      className="form-input"
-                      rows={2}
-                      style={{ resize: 'vertical' }}
-                      placeholder="e.g. Blk 123 Bedok Reservoir Rd #04-12, Singapore 470123"
-                      value={deliveryAddress}
-                      onChange={e => setDeliveryAddress(e.target.value)}
-                    />
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-                      Singapore residential or delivery address for carcass dispatch.
-                    </div>
-                  </div>
-                )}
-
                 {/* Notes */}
                 <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                   <label className="form-label" htmlFor="order-notes">Special Requests / Notes</label>
@@ -1368,6 +1385,41 @@ function CreateOrderModal({ onClose, onCreate }: { onClose: () => void; onCreate
                   );
                 })}
               </div>
+
+              {/* Delivery Address (Singapore) - shown for AU to SG (non-NIL) and AU to Palestine Lamb/Sheep (1/3 or 2/3 SG portion) */}
+              {needsSgAddress && (
+                <div
+                  className="form-group"
+                  style={{
+                    marginTop: '0.875rem',
+                    padding: '0.875rem 1rem',
+                    background: 'var(--surface-800)',
+                    border: '1px solid rgba(47,168,118,0.35)',
+                    borderRadius: 10,
+                  }}
+                  data-testid="delivery-address-group"
+                >
+                  <label className="form-label" htmlFor="order-delivery-address" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
+                    <span>Delivery Address (Singapore) *</span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--aig-green-300)', fontWeight: 500 }}>
+                      {isAuPal ? 'Required for AU → Palestine SG portion (1/3 or 2/3)' : 'Required for AU → SG door-to-door delivery'}
+                    </span>
+                  </label>
+                  <textarea
+                    id="order-delivery-address"
+                    data-testid="order-delivery-address-input"
+                    className="form-input"
+                    rows={2}
+                    style={{ resize: 'vertical' }}
+                    placeholder="e.g. Blk 123 Bedok Reservoir Rd #04-12, Singapore 470123"
+                    value={deliveryAddress}
+                    onChange={e => setDeliveryAddress(e.target.value)}
+                  />
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                    Singapore residential or delivery address for carcass dispatch.
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Total */}
@@ -1443,9 +1495,13 @@ function EditOrderModal({ order, onClose, onSave }: {
   const progName = selectedProg?.name ?? order.programme;
   const progCountry = selectedProg?.country ?? order.programme_country ?? '';
   const isIndonesia = isIndonesiaProgramme(progName, progCountry);
-  const isAuSg = isAustraliaToSingaporeProgramme(progName, progCountry);
   const isAuPal = isAustraliaToPalestineProgramme(progName, progCountry);
   const supportsPortions = isPortionSupportedProgramme(progName, progCountry);
+  const needsSgAddress = orderNeedsSgDeliveryAddress(
+    progName,
+    progCountry,
+    qurbanEntries.map(e => e.delivery_portion),
+  );
 
   const syncCount = (n: number) => {
     const count = Math.min(50, Math.max(1, Math.floor(n)));
@@ -1471,11 +1527,14 @@ function EditOrderModal({ order, onClose, onSave }: {
         setPaymentMethod('paynow');
         setInstallmentsPaid(0);
       }
-      if (!isPortionSupportedProgramme(prog.name, prog.country)) {
+      const nextSupportsPortions = isPortionSupportedProgramme(prog.name, prog.country);
+      if (!nextSupportsPortions) {
         setQurbanEntries(prev => prev.map(e => ({ ...e, delivery_portion: null })));
-      }
-      if (!isAustraliaToSingaporeProgramme(prog.name, prog.country)) {
         setDeliveryAddress('');
+      } else if (isAustraliaToPalestineProgramme(prog.name, prog.country)) {
+        setQurbanEntries(prev =>
+          prev.map(e => (e.delivery_portion === 'full' ? { ...e, delivery_portion: null } : e)),
+        );
       }
     }
   };
@@ -1509,9 +1568,15 @@ function EditOrderModal({ order, onClose, onSave }: {
       delivery_portion: supportsPortions ? (q.delivery_portion ?? null) : null,
     }));
 
-    const hasDeliveredPortion = preparedEntries.some(e => e.delivery_portion !== 'nil');
-    if (isAuSg && hasDeliveredPortion && !deliveryAddress.trim()) {
-      const msg = 'Delivery Address (Singapore) is required for Australia to Singapore deliveries.';
+    const requiresSgAddress = orderNeedsSgDeliveryAddress(
+      progName,
+      progCountry,
+      preparedEntries.map(e => e.delivery_portion),
+    );
+    if (requiresSgAddress && !deliveryAddress.trim()) {
+      const msg = isAuPal
+        ? 'Delivery Address (Singapore) is required when 1/3 or 2/3 portion is delivered to Singapore.'
+        : 'Delivery Address (Singapore) is required for Australia to Singapore deliveries.';
       setFormError(msg);
       toast('error', 'Validation', msg);
       return;
@@ -1530,7 +1595,7 @@ function EditOrderModal({ order, onClose, onSave }: {
         installment_count: paymentMethod === 'installment' ? installmentCount : undefined,
         installments_paid: paymentMethod === 'installment' ? installmentsPaid : undefined,
         delivery_portion: supportsPortions ? (preparedEntries[0]?.delivery_portion ?? null) : null,
-        delivery_address: isAuSg ? (deliveryAddress.trim() || null) : null,
+        delivery_address: requiresSgAddress ? (deliveryAddress.trim() || null) : null,
         quantity: parsedQty,
         total_amount: priceNum * parsedQty,
         currency: selectedProg?.currency ?? order.currency,
@@ -1816,31 +1881,6 @@ function EditOrderModal({ order, onClose, onSave }: {
                 <input className="form-input" type="number" min="0" step="0.01" value={unitPrice} onChange={e => setUnitPrice(e.target.value)} />
               </div>
 
-              {/* Delivery Address (Singapore) - ONLY for Australia to Singapore deliveries */}
-              {isAuSg && (
-                <div className="form-group" style={{ gridColumn: '1 / -1' }} data-testid="edit-delivery-address-group">
-                  <label className="form-label" htmlFor="edit-order-delivery-address" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span>Delivery Address (Singapore) *</span>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--aig-green-300)', fontWeight: 500 }}>
-                      Required for AU → SG door-to-door delivery
-                    </span>
-                  </label>
-                  <textarea
-                    id="edit-order-delivery-address"
-                    data-testid="edit-order-delivery-address-input"
-                    className="form-input"
-                    rows={2}
-                    style={{ resize: 'vertical' }}
-                    placeholder="e.g. Blk 123 Bedok Reservoir Rd #04-12, Singapore 470123"
-                    value={deliveryAddress}
-                    onChange={e => setDeliveryAddress(e.target.value)}
-                  />
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-                    Singapore residential or delivery address for carcass dispatch.
-                  </div>
-                </div>
-              )}
-
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                 <label className="form-label">Notes</label>
                 <textarea className="form-input" rows={2} value={notes} onChange={e => setNotes(e.target.value)} />
@@ -1916,6 +1956,41 @@ function EditOrderModal({ order, onClose, onSave }: {
                   );
                 })}
               </div>
+
+              {/* Delivery Address (Singapore) - shown for AU to SG (non-NIL) and AU to Palestine Lamb/Sheep (1/3 or 2/3 SG portion) */}
+              {needsSgAddress && (
+                <div
+                  className="form-group"
+                  style={{
+                    marginTop: '0.875rem',
+                    padding: '0.875rem 1rem',
+                    background: 'var(--surface-800)',
+                    border: '1px solid rgba(47,168,118,0.35)',
+                    borderRadius: 10,
+                  }}
+                  data-testid="edit-delivery-address-group"
+                >
+                  <label className="form-label" htmlFor="edit-order-delivery-address" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
+                    <span>Delivery Address (Singapore) *</span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--aig-green-300)', fontWeight: 500 }}>
+                      {isAuPal ? 'Required for AU → Palestine SG portion (1/3 or 2/3)' : 'Required for AU → SG door-to-door delivery'}
+                    </span>
+                  </label>
+                  <textarea
+                    id="edit-order-delivery-address"
+                    data-testid="edit-order-delivery-address-input"
+                    className="form-input"
+                    rows={2}
+                    style={{ resize: 'vertical' }}
+                    placeholder="e.g. Blk 123 Bedok Reservoir Rd #04-12, Singapore 470123"
+                    value={deliveryAddress}
+                    onChange={e => setDeliveryAddress(e.target.value)}
+                  />
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                    Singapore residential or delivery address for carcass dispatch.
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -2416,7 +2491,7 @@ export function OrdersPage() {
                                 </div>
                               </div>
                             )}
-                            {isAustraliaToSingaporeProgramme(o.programme, o.programme_country) && (
+                            {(orderNeedsSgDeliveryAddress(o.programme, o.programme_country, orderAnimals.map(a => a.delivery_portion), o.delivery_portion) || Boolean(o.delivery_address)) && (
                               <div>
                                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.2rem' }}>Delivery Address (Singapore)</div>
                                 <div style={{ fontSize: '0.8125rem', color: o.delivery_address ? 'var(--text-primary)' : 'var(--text-muted)' }}>

@@ -343,22 +343,55 @@ export function isAustraliaToSingaporeProgramme(
 }
 
 /**
+ * True when the selected programme is Australia -> Palestine (Lamb or Sheep only).
+ * Per client specification, only Lamb and Sheep in Australia -> Palestine offer
+ * optional 1/3 or 2/3 Singapore delivery portions (Cattle does not).
+ */
+export function isAustraliaToPalestineLambOrSheep(
+  programmeName: string,
+  country?: string | null,
+): boolean {
+  if (!isAustraliaToPalestineProgramme(programmeName, country)) {
+    return false;
+  }
+  return /\b(lamb|sheep)\b/i.test((programmeName ?? '').trim());
+}
+
+/**
  * Returns true if an order requires a Singapore delivery address:
- * ONLY for Australia to Singapore orders where physical delivery is taking place (portion != 'nil').
- * Non-AU programmes and AU-to-Palestine orders do not require/display this address.
+ * - Australia to Singapore orders where physical delivery is taking place (portion != 'nil')
+ * - Australia to Palestine (Lamb and Sheep only) when 1/3 or 2/3 portion is chosen to be delivered in Singapore
+ * All other programmes (including Australia to Palestine Cattle and NIL / full-Palestine portions) do not require an address.
  */
 export function isDeliveryAddressRequired(
   programmeName: string,
   country?: string | null,
   deliveryPortion?: string | null,
 ): boolean {
-  if (!isAustraliaToSingaporeProgramme(programmeName, country)) {
-    return false;
+  const normalizedPortion = (deliveryPortion ?? '').trim().toLowerCase();
+  if (isAustraliaToSingaporeProgramme(programmeName, country)) {
+    return normalizedPortion !== 'nil';
   }
-  if (deliveryPortion && deliveryPortion.toLowerCase() === 'nil') {
-    return false;
+  if (isAustraliaToPalestineLambOrSheep(programmeName, country)) {
+    return normalizedPortion === 'one_third' || normalizedPortion === 'two_thirds';
   }
-  return true;
+  return false;
+}
+
+/**
+ * Returns true if any Qurban entry in an order requires a Singapore delivery address:
+ * - Australia to Singapore: required unless every Qurban entry is 'nil'
+ * - Australia to Palestine (Lamb and Sheep only): required when any Qurban entry is 'one_third' or 'two_thirds'
+ * - All other programmes: false
+ */
+export function orderNeedsSgDeliveryAddress(
+  programmeName: string,
+  country?: string | null,
+  portions?: ReadonlyArray<string | null | undefined>,
+  fallbackPortion?: string | null,
+): boolean {
+  const list = portions && portions.length > 0 ? portions : [fallbackPortion ?? null];
+  return list.some(portion => isDeliveryAddressRequired(programmeName, country, portion));
 }
 
 /**
@@ -407,19 +440,21 @@ export function isAustraliaOriginProgramme(
 /**
  * True for programmes that support delivery portion selection in Singapore:
  * - Australia -> Singapore (Full, 1/3, 2/3, NIL)
- * - Australia -> Palestine (1/3 or 2/3 delivered to SG; Full or NIL)
+ * - Australia -> Palestine Lamb and Sheep only (1/3 or 2/3 delivered to SG; NIL for Palestine)
  * - Any other Australia origin programme (AU orders factor in portions)
- * Non-AU programmes (Indonesia, Yemen, Uganda) do not support or require portions.
+ * Australia -> Palestine Cattle (1/7) and non-AU programmes (Indonesia, Yemen, Uganda) do not support SG portions.
  */
 export function isPortionSupportedProgramme(
   programmeName: string,
   country?: string | null,
 ): boolean {
-  return (
-    isAustraliaToSingaporeProgramme(programmeName, country) ||
-    isAustraliaToPalestineProgramme(programmeName, country) ||
-    isAustraliaOriginProgramme(programmeName, country)
-  );
+  if (isAustraliaToSingaporeProgramme(programmeName, country)) {
+    return true;
+  }
+  if (isAustraliaToPalestineProgramme(programmeName, country)) {
+    return isAustraliaToPalestineLambOrSheep(programmeName, country);
+  }
+  return isAustraliaOriginProgramme(programmeName, country);
 }
 
 /**
@@ -742,14 +777,17 @@ export function validateOrderCandidate(
       normalizedPortions.push(dp as OrderDeliveryPortion);
     }
 
-    if (ctx.requireDeliveryAddress && isAustraliaToSingaporeProgramme(progName, resolvedCountry)) {
-      const hasDeliveredPortion = normalizedPortions.some(p => p !== 'nil');
-      if (hasDeliveredPortion && !input.delivery_address?.trim()) {
-        return {
-          valid: false,
-          error: 'Delivery Address (Singapore) is required for Australia → Singapore deliveries.',
-        };
-      }
+    if (
+      ctx.requireDeliveryAddress &&
+      orderNeedsSgDeliveryAddress(progName, resolvedCountry, normalizedPortions) &&
+      !input.delivery_address?.trim()
+    ) {
+      return {
+        valid: false,
+        error: isAuPal
+          ? 'Delivery Address (Singapore) is required when 1/3 or 2/3 portion is delivered to Singapore.'
+          : 'Delivery Address (Singapore) is required for Australia → Singapore deliveries.',
+      };
     }
 
     return {
