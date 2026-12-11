@@ -29,6 +29,7 @@ import { PortalDashboardPage } from '@/pages/portal/PortalDashboardPage';
 import { PortalOrdersPage } from '@/pages/portal/PortalOrdersPage';
 import { PortalCertificatesPage } from '@/pages/portal/PortalCertificatesPage';
 import { PortalNotificationsPage } from '@/pages/portal/PortalNotificationsPage';
+import { FarmPortalPage } from '@/pages/farm/FarmPortalPage';
 
 const ROOT_DIR = path.resolve(__dirname, '../..');
 
@@ -164,6 +165,11 @@ describe('AIGMS Full Project Audit - Functional Completeness, Mobile Responsiven
       const html = renderAt(route, element);
       expect(html).toContain(expectedHeading);
     }
+
+    // Mobile-first Farm Portal (Indonesia Breeding PWA)
+    const farmHtml = renderAt('/farm', <FarmPortalPage />);
+    expect(farmHtml).toContain('Farm Portal');
+    expect(farmHtml).toContain('Indonesia Breeding');
 
     // Shared CertificateDesign artwork
     const sampleCert: Certificate = {

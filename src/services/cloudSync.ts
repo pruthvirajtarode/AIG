@@ -15,6 +15,7 @@ import type {
   AppDelivery,
   AppCertificate,
   AppException,
+  AppStaffAccount,
 } from '@/contexts/AppDataContext';
 import { LIVE_PROGRAMMES } from '@/data/liveProgrammes';
 
@@ -30,6 +31,7 @@ export type CloudSyncPayload = {
   deliveries: AppDelivery[];
   certificates: AppCertificate[];
   exceptions: AppException[];
+  staffAccounts?: AppStaffAccount[];
 };
 
 /**
@@ -65,6 +67,7 @@ export async function fetchCloudState(): Promise<CloudSyncPayload | null> {
       deliveries: Array.isArray(json.deliveries) ? json.deliveries : [],
       certificates: Array.isArray(json.certificates) ? json.certificates : [],
       exceptions: Array.isArray(json.exceptions) ? json.exceptions : [],
+      staffAccounts: Array.isArray(json.staffAccounts) ? json.staffAccounts : [],
     };
   } catch (err) {
     // Network / abort error - fail silently and use local cache
@@ -98,6 +101,7 @@ export function pushCloudState(data: AppData, immediate = false): Promise<boolea
         deliveries: d.deliveries,
         certificates: d.certificates,
         exceptions: d.exceptions,
+        staffAccounts: d.staffAccounts ?? [],
       };
 
       const resp = await fetch(CLOUD_SYNC_ENDPOINT, {
@@ -159,6 +163,7 @@ export function mergeCloudWithLocal(local: AppData, cloud: CloudSyncPayload): Ap
     deliveries: mergeById(local.deliveries, cloud.deliveries),
     certificates: mergeById(local.certificates, cloud.certificates),
     exceptions: mergeById(local.exceptions, cloud.exceptions),
+    staffAccounts: mergeById(local.staffAccounts ?? [], cloud.staffAccounts ?? []),
     programmes: local.programmes.length > 0 ? local.programmes : LIVE_PROGRAMMES,
   };
 }

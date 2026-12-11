@@ -19,12 +19,15 @@ import {
   formatPaymentMethod,
   formatServiceType,
   getProgrammeShareMetadata,
+  hashStaffPassword,
   isAustraliaToSingaporeProgramme,
   isAustraliaToPalestineProgramme,
   isAustraliaToPalestineLambOrSheep,
   isAustraliaOriginProgramme,
   isPortionSupportedProgramme,
   isBreedingProgramme,
+  isBreedingWeightOverdue,
+  isBreedingHealthCheckDue,
   isIndonesiaProgramme,
   isDeliveryAddressRequired,
   orderNeedsSgDeliveryAddress,
@@ -57,6 +60,7 @@ import { SettingsPage } from '@/pages/admin/SettingsPage';
 import { DeliveriesPage } from '@/pages/admin/DeliveriesPage';
 import { PortalOrdersPage } from '@/pages/portal/PortalOrdersPage';
 import { PortalCertificatesPage } from '@/pages/portal/PortalCertificatesPage';
+import { FarmPortalPage } from '@/pages/farm/FarmPortalPage';
 
 class MemoryStorage implements Storage {
   private map = new Map<string, string>();
@@ -2886,5 +2890,162 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     });
     expect(createdCattleOrder.delivery_portion).toBeNull();
     expect(createdCattleOrder.delivery_address).toBeNull();
+  });
+
+  it('TEST 34: Super Admin team/farm access, Indonesia Breeding Farm Portal scoping, 4 farm actions, and overdue helpers', async () => {
+    const store = mountAppDataStore();
+    let ctx = store.getState();
+
+    // 1. Super Admin creates Admin and Farm Staff (Indonesia Breeding only) accounts with salted SHA-256 password hash
+    const farmHash = await hashStaffPassword('farm.indo@alihsangroup.sg', 'FarmPass2026!');
+    expect(farmHash).toHaveLength(64);
+    expect(farmHash).not.toContain('FarmPass2026!');
+
+    const farmAcc = ctx.addStaffAccount({
+      full_name: 'Pak Ahmad',
+      email: 'farm.indo@alihsangroup.sg',
+      phone: '+62 812 0000 1111',
+      role: 'field_team',
+      password_hash: farmHash,
+    });
+    expect(farmAcc.role).toBe('field_team');
+    expect(farmAcc.programme_scope).toBe('indonesia_breeding');
+    expect(farmAcc.is_active).toBe(true);
+
+    const adminHash = await hashStaffPassword('ops@alihsangroup.sg', 'OpsPass2026!');
+    const adminAcc = ctx.addStaffAccount({
+      full_name: 'Nurul Ops',
+      email: 'ops@alihsangroup.sg',
+      role: 'operations_admin',
+      password_hash: adminHash,
+    });
+    expect(adminAcc.programme_scope).toBe('all');
+
+    // Duplicate email rejected
+    expect(() =>
+      ctx.addStaffAccount({
+        full_name: 'Duplicate',
+        email: 'FARM.INDO@alihsangroup.sg',
+        role: 'field_team',
+        password_hash: farmHash,
+      }),
+    ).toThrow(/already exists/i);
+
+    // Disable & re-enable account
+    ctx.updateStaffAccount(farmAcc.id, { is_active: false });
+    ctx = store.getState();
+    expect(ctx.staffAccounts?.find(s => s.id === farmAcc.id)?.is_active).toBe(false);
+    ctx.updateStaffAccount(farmAcc.id, { is_active: true });
+
+    // 2. Create one Indonesia Breeding order and one Australia to Singapore order
+    const breedingProg = ctx.programmes.find(p => p.name === 'Indonesia - Breeding Programme')!;
+    const auSgProg = ctx.programmes.find(p => p.name === 'Australia to Singapore - Lamb')!;
+
+    const breedingOrder = ctx.addOrder({
+      order_ref: 'ORD-BREED-90',
+      full_name: 'Hassan Breeding',
+      email: 'hassan@example.com',
+      contact_number: '+65 9333 1212',
+      programme: breedingProg.name,
+      programme_id: breedingProg.id,
+      programme_country: breedingProg.country,
+      service_type: 'qurban',
+      payment_method: 'paynow',
+      quantity: 1,
+      total_amount: 342,
+      currency: 'SGD',
+      qurban_entries: [{ qurban_name_holder: 'Hassan Breeding' }],
+    });
+
+    ctx.addOrder({
+      order_ref: 'ORD-AUSG-99',
+      full_name: 'Should Not Show In Farm',
+      email: 'ausg@example.com',
+      contact_number: '+65 9444 1212',
+      delivery_address: 'Blk 100 Orchard Rd, Singapore 238800',
+      programme: auSgProg.name,
+      programme_id: auSgProg.id,
+      programme_country: auSgProg.country,
+      service_type: 'qurban',
+      payment_method: 'paynow',
+      delivery_portion: 'full',
+      quantity: 1,
+      total_amount: auSgProg.price_per_share,
+      currency: 'SGD',
+      qurban_entries: [{ qurban_name_holder: 'AU SG Holder', delivery_portion: 'full' }],
+    });
+
+    ctx = store.getState();
+    const breedingAnimal = ctx.animals.find(a => a.order_ref === 'ORD-BREED-90')!;
+    expect(breedingAnimal).toBeDefined();
+
+    // 3. FarmPortalPage renders ONLY Indonesia Breeding animals (never AU-SG)
+    const farmHtml = renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/farm']}>
+        <AuthProvider>
+          <ToastProvider>
+            <AppDataProvider>
+              <FarmPortalPage />
+            </AppDataProvider>
+          </ToastProvider>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(farmHtml).toContain('ORD-BREED-90');
+    expect(farmHtml).toContain('Weight Update');
+    expect(farmHtml).toContain('Health Update');
+    expect(farmHtml).toContain('Photo / Video');
+    expect(farmHtml).toContain('Slaughter Date');
+    expect(farmHtml).not.toContain('ORD-AUSG-99');
+
+    // 4. Overdue weight & health checkup helpers
+    expect(isBreedingHealthCheckDue(breedingAnimal)).toBe(true);
+    expect(
+      isBreedingWeightOverdue(
+        { status: 'growing', current_weight_kg: 30, weight_history: [{ recorded_at: '2025-01-01T00:00:00Z' }] },
+        new Date('2026-06-01T00:00:00Z'),
+      ),
+    ).toBe(true);
+
+    // 5. Execute all 4 Farm actions + RFID tagging and verify backend sync
+    ctx.updateAnimal(breedingAnimal.id, { rfid_tag: 'RFID-ID-8842', tag_number: 'RFID-ID-8842' });
+    ctx.updateAnimal(breedingAnimal.id, {
+      current_weight_kg: 38.5,
+      status: 'growing',
+    });
+    ctx.updateAnimal(breedingAnimal.id, {
+      health_status: 'vet_cleared',
+      health_notes: 'Healthy and vaccinated',
+      last_inspection: new Date().toISOString().split('T')[0],
+      status: 'inspection_passed',
+    });
+    ctx.updateAnimal(breedingAnimal.id, {
+      photo_url: 'data:image/jpeg;base64,testphoto',
+    });
+
+    ctx = store.getState();
+    const midAnimal = ctx.animals.find(a => a.id === breedingAnimal.id)!;
+    expect(midAnimal.rfid_tag).toBe('RFID-ID-8842');
+    expect(midAnimal.current_weight_kg).toBe(38.5);
+    expect(isBreedingHealthCheckDue(midAnimal)).toBe(false);
+    expect(isBreedingWeightOverdue(midAnimal)).toBe(false);
+    expect(midAnimal.photo_url).toBe('data:image/jpeg;base64,testphoto');
+
+    // Recording slaughter date marks animal slaughtered & syncs Order to qurban_complete
+    ctx.updateAnimal(breedingAnimal.id, {
+      slaughter_date: '2026-05-27',
+      status: 'slaughtered',
+    });
+    ctx = store.getState();
+    const doneAnimal = ctx.animals.find(a => a.id === breedingAnimal.id)!;
+    const syncedOrder = ctx.orders.find(o => o.id === breedingOrder.id)!;
+    expect(doneAnimal.slaughter_date).toBe('2026-05-27');
+    expect(doneAnimal.status).toBe('slaughtered');
+    expect(syncedOrder.status).toBe('qurban_complete');
+
+    // Deleting staff account cleans it up cleanly
+    ctx.deleteStaffAccount(adminAcc.id);
+    ctx = store.getState();
+    expect(ctx.staffAccounts?.some(s => s.id === adminAcc.id)).toBe(false);
   });
 });

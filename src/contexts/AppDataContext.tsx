@@ -122,6 +122,26 @@ export type AppAnimal = {
   animals_per_share?: number;
   share_ratio?: string;
   photo_url?: string | null;
+  media_url?: string | null;
+  rfid_tag?: string | null;
+  health_status?: 'healthy' | 'checkup_due' | 'needs_attention' | 'vet_cleared';
+  health_notes?: string | null;
+  slaughter_date?: string | null;
+};
+
+export type AppStaffRole = 'super_admin' | 'operations_admin' | 'field_team';
+
+export type AppStaffAccount = {
+  id: string;
+  full_name: string;
+  email: string;
+  phone?: string;
+  role: AppStaffRole;
+  programme_scope: 'all' | 'indonesia_breeding';
+  password_hash: string;
+  is_active: boolean;
+  created_at: string;
+  created_by?: string;
 };
 
 export type AppPayment = {
@@ -329,6 +349,7 @@ export type AppData = {
   programmes: AppProgramme[];
   exceptions: AppException[];
   auditLogs: AppAuditLog[];
+  staffAccounts?: AppStaffAccount[];
 };
 
 type Actor = { email: string; role: UserRole };
@@ -343,6 +364,7 @@ const MAX_AUDIT_LOGS = 2000;
 const EMPTY: AppData = {
   orders: [], animals: [], payments: [], deliveries: [], certificates: [],
   participants: [], suppliers: [], programmes: LIVE_PROGRAMMES, exceptions: [], auditLogs: [],
+  staffAccounts: [],
 };
 
 const PROGRAMMES_VERSION_KEY = 'aigms-programmes-version';
@@ -1002,6 +1024,17 @@ type AppDataContextType = AppData & {
   addParticipant: (p: AppParticipant) => void;
   updateParticipant: (id: string, patch: Partial<AppParticipant>) => void;
   deleteParticipant: (id: string) => void;
+
+  // Staff & Farm Access Management (Super Admin)
+  addStaffAccount: (input: {
+    full_name: string;
+    email: string;
+    phone?: string;
+    role: AppStaffRole;
+    password_hash: string;
+  }) => AppStaffAccount;
+  updateStaffAccount: (id: string, patch: Partial<Pick<AppStaffAccount, 'full_name' | 'phone' | 'role' | 'is_active' | 'password_hash'>>) => void;
+  deleteStaffAccount: (id: string) => void;
 
   // Global reset / clear action
   clearAllData: () => void;
@@ -2235,6 +2268,36 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           };
         }
       }
+      if (patch.health_status && patch.health_status !== a.health_status) {
+        next = withLog(
+          next,
+          actor,
+          'animal.health_updated',
+          'animal',
+          a.animal_ref,
+          `Animal ${a.animal_ref} health marked ${patch.health_status.replace(/_/g, ' ')}${patch.health_notes ? ` (${patch.health_notes})` : ''}`,
+        );
+      }
+      if (patch.rfid_tag !== undefined && patch.rfid_tag !== a.rfid_tag) {
+        next = withLog(
+          next,
+          actor,
+          'animal.rfid_tagged',
+          'animal',
+          a.animal_ref,
+          `Animal ${a.animal_ref} RFID tag set to ${patch.rfid_tag || 'cleared'}`,
+        );
+      }
+      if (patch.slaughter_date && patch.slaughter_date !== a.slaughter_date) {
+        next = withLog(
+          next,
+          actor,
+          'animal.slaughter_recorded',
+          'animal',
+          a.animal_ref,
+          `Animal ${a.animal_ref} slaughter recorded on ${patch.slaughter_date}`,
+        );
+      }
       // Keep certificate animal info & photo in sync when the animal is edited
       if (a.order_ref && (patch.animal_ref || patch.animal_type || patch.photo_url !== undefined)) {
         next = {
@@ -2839,8 +2902,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, [commit]);
 
   const clearAllData = useCallback(() => {
-    const clean = ensureLiveProgrammes(EMPTY);
     const prev = dataRef.current;
+    const clean = ensureLiveProgrammes({ ...EMPTY, staffAccounts: prev.staffAccounts ?? [] });
     dataRef.current = clean;
     setData(clean);
     try {
@@ -2856,6 +2919,107 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       syncToSupabase(prev, clean).catch(console.error);
     }
   }, [isStaffActor]);
+
+  // ── Staff & Farm Access Accounts (Super Admin) ────────────
+  const addStaffAccount = useCallback((input: {
+    full_name: string;
+    email: string;
+    phone?: string;
+    role: AppStaffRole;
+    password_hash: string;
+  }): AppStaffAccount => {
+    const cleanEmail = normaliseEmail(input.email);
+    const cleanName = input.full_name.trim();
+    if (!cleanName) throw new Error('Full Name is required.');
+    if (!cleanEmail || !cleanEmail.includes('@')) throw new Error('A valid Email Address is required.');
+    if (!input.password_hash) throw new Error('Password is required.');
+
+    const existing = (dataRef.current.staffAccounts ?? []).find(
+      s => normaliseEmail(s.email) === cleanEmail,
+    );
+    if (existing) {
+      throw new Error(`An account with email "${cleanEmail}" already exists.`);
+    }
+
+    const account: AppStaffAccount = {
+      id: uid(),
+      full_name: cleanName,
+      email: cleanEmail,
+      phone: input.phone?.trim() || undefined,
+      role: input.role,
+      programme_scope: input.role === 'field_team' ? 'indonesia_breeding' : 'all',
+      password_hash: input.password_hash,
+      is_active: true,
+      created_at: nowIso(),
+      created_by: actorRef.current.email,
+    };
+
+    commit((d, actor) => {
+      const next: AppData = {
+        ...d,
+        staffAccounts: [account, ...(d.staffAccounts ?? [])],
+      };
+      return withLog(
+        next,
+        actor,
+        'staff.created',
+        'staff',
+        account.email,
+        `Created ${account.role === 'field_team' ? 'Farm Staff (Indonesia Breeding)' : account.role === 'super_admin' ? 'Super Admin' : 'Admin'} access for ${account.full_name} (${account.email})`,
+      );
+    });
+    return account;
+  }, [commit]);
+
+  const updateStaffAccount = useCallback((
+    id: string,
+    patch: Partial<Pick<AppStaffAccount, 'full_name' | 'phone' | 'role' | 'is_active' | 'password_hash'>>,
+  ) => {
+    commit((d, actor) => {
+      const list = d.staffAccounts ?? [];
+      const cur = list.find(s => s.id === id);
+      if (!cur) return d;
+      const nextRole = patch.role ?? cur.role;
+      const updated: AppStaffAccount = {
+        ...cur,
+        ...patch,
+        role: nextRole,
+        programme_scope: nextRole === 'field_team' ? 'indonesia_breeding' : 'all',
+      };
+      const next: AppData = {
+        ...d,
+        staffAccounts: list.map(s => (s.id === id ? updated : s)),
+      };
+      return withLog(
+        next,
+        actor,
+        'staff.updated',
+        'staff',
+        cur.email,
+        `Updated staff account ${updated.full_name} (${updated.email}) - role: ${updated.role}, active: ${updated.is_active ? 'yes' : 'no'}`,
+      );
+    });
+  }, [commit]);
+
+  const deleteStaffAccount = useCallback((id: string) => {
+    commit((d, actor) => {
+      const list = d.staffAccounts ?? [];
+      const cur = list.find(s => s.id === id);
+      if (!cur) return d;
+      const next: AppData = {
+        ...d,
+        staffAccounts: list.filter(s => s.id !== id),
+      };
+      return withLog(
+        next,
+        actor,
+        'staff.deleted',
+        'staff',
+        cur.email,
+        `Removed staff access for ${cur.full_name} (${cur.email})`,
+      );
+    });
+  }, [commit]);
 
   // ── Suppliers ─────────────────────────────────────────────
   const addSupplier = useCallback((s: AppSupplier) => {
@@ -3071,6 +3235,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<AppDataContextType>(() => ({
     ...data,
+    staffAccounts: data.staffAccounts ?? [],
     participants, programmes, suppliers,
     addOrder, updateOrder, updateOrderStatus, cancelOrder, deleteOrder, markOrderInvoiceSent,
     addAnimal, updateAnimal, updateAnimalStatus, deleteAnimal,
@@ -3078,6 +3243,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     updateDeliveryStatus, updateDelivery,
     updateCertStatus, updateCertificate,
     addParticipant, updateParticipant, deleteParticipant, clearAllData,
+    addStaffAccount, updateStaffAccount, deleteStaffAccount,
     addSupplier, updateSupplier,
     addProgramme, updateProgramme,
     resolveException, assignException, resolveParticipantException,
@@ -3090,6 +3256,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     updateDeliveryStatus, updateDelivery,
     updateCertStatus, updateCertificate,
     addParticipant, updateParticipant, deleteParticipant, clearAllData,
+    addStaffAccount, updateStaffAccount, deleteStaffAccount,
     addSupplier, updateSupplier,
     addProgramme, updateProgramme,
     resolveException, assignException, resolveParticipantException,

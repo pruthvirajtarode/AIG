@@ -29,6 +29,9 @@ const PortalOrdersPage        = lazy(() => import('@/pages/portal/PortalOrdersPa
 const PortalCertificatesPage  = lazy(() => import('@/pages/portal/PortalCertificatesPage').then(m => ({ default: m.PortalCertificatesPage })));
 const PortalNotificationsPage = lazy(() => import('@/pages/portal/PortalNotificationsPage').then(m => ({ default: m.PortalNotificationsPage })));
 
+// ── Farm Portal (Indonesia Breeding PWA) ──────────────────────
+const FarmPortalPage          = lazy(() => import('@/pages/farm/FarmPortalPage').then(m => ({ default: m.FarmPortalPage })));
+
 // ── Idle-time prefetch: loads all page chunks in background ───
 // This eliminates the spinner delay when switching between pages.
 const prefetchAllPages = () => {
@@ -137,7 +140,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 }
 
 function RequireStaff({ children }: { children: React.ReactNode }) {
-  const { isStaff, isLoading, isAuthenticated, profileFetchAttempted } = useAuth();
+  const { isStaff, isFarmStaff, isLoading, isAuthenticated, profileFetchAttempted } = useAuth();
 
   // Still initialising
   if (isLoading) return <AuthLoader message="Verifying access…" />;
@@ -145,7 +148,20 @@ function RequireStaff({ children }: { children: React.ReactNode }) {
   // Authenticated but profile not yet fetched
   if (isAuthenticated && !profileFetchAttempted) return <AuthLoader message="Loading profile…" />;
 
+  // Farm staff are strictly mapped to the Indonesia Breeding Farm Portal
+  if (isFarmStaff()) return <Navigate to="/farm" replace />;
+
   // Not a staff member - send to portal
+  if (!isStaff()) return <Navigate to="/portal" replace />;
+
+  return <>{children}</>;
+}
+
+function RequireFarmAccess({ children }: { children: React.ReactNode }) {
+  const { isStaff, isLoading, isAuthenticated, profileFetchAttempted } = useAuth();
+
+  if (isLoading) return <AuthLoader message="Verifying access…" />;
+  if (isAuthenticated && !profileFetchAttempted) return <AuthLoader message="Loading profile…" />;
   if (!isStaff()) return <Navigate to="/portal" replace />;
 
   return <>{children}</>;
@@ -426,6 +442,18 @@ export default function App() {
             <Route path="audit"         element={<AuditLogPage />} />
             <Route path="settings"      element={<SettingsPage />} />
           </Route>
+
+          {/* Farm Portal (Indonesia Breeding only) */}
+          <Route
+            path="/farm"
+            element={
+              <RequireAuth>
+                <RequireFarmAccess>
+                  <FarmPortalPage />
+                </RequireFarmAccess>
+              </RequireAuth>
+            }
+          />
 
           {/* Participant Portal */}
           <Route

@@ -2,6 +2,8 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import type { User, Session } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { Profile, UserRole } from '@/lib/database.types';
+import { hashStaffPassword, splitFullName } from '@/lib/orderRules';
+import { fetchCloudState } from '@/services/cloudSync';
 
 interface AuthContextValue {
   user: User | null;
@@ -19,6 +21,7 @@ interface AuthContextValue {
   hasRole: (...roles: UserRole[]) => boolean;
   isStaff: () => boolean;
   isSuperAdmin: () => boolean;
+  isFarmStaff: () => boolean;
   isParticipant: () => boolean;
 }
 
@@ -284,12 +287,86 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: `Too many failed sign-in attempts. Please wait ${secs} seconds and try again.` };
       }
 
+      const verifyManagedStaffAccount = async (): Promise<Profile | null> => {
+        if (asParticipant || !password) return null;
+        type StoredStaff = {
+          id: string;
+          full_name: string;
+          email: string;
+          phone?: string;
+          role: UserRole;
+          password_hash: string;
+          is_active: boolean;
+          created_at?: string;
+        };
+
+        const loadLocalStaff = (): StoredStaff[] => {
+          try {
+            const raw = localStorage.getItem('aigms-data-v2');
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed.staffAccounts) ? parsed.staffAccounts : [];
+          } catch {
+            return [];
+          }
+        };
+
+        const expectedHash = await hashStaffPassword(cleanEmail, password);
+        if (!expectedHash) return null;
+
+        let list = loadLocalStaff();
+        let match = list.find(s => (s.email ?? '').trim().toLowerCase() === cleanEmail);
+
+        if (!match && import.meta.env.MODE !== 'test') {
+          try {
+            const cloud = await fetchCloudState();
+            if (cloud && Array.isArray(cloud.staffAccounts)) {
+              match = (cloud.staffAccounts as StoredStaff[]).find(
+                s => (s.email ?? '').trim().toLowerCase() === cleanEmail,
+              );
+            }
+          } catch {
+            // ignore cloud fetch failures
+          }
+        }
+
+        if (!match || !match.is_active) return null;
+        if (match.password_hash !== expectedHash) return null;
+
+        const parts = splitFullName(match.full_name || cleanEmail.split('@')[0]);
+        const now = new Date().toISOString();
+        return {
+          id: match.id,
+          tenant_id: 'aig-main',
+          first_name: parts.first_name,
+          last_name: parts.last_name,
+          email: cleanEmail,
+          role: match.role,
+          phone: match.phone ?? null,
+          is_active: true,
+          created_at: match.created_at || now,
+          updated_at: now,
+        } as Profile;
+      };
+
       const verifyAuthorizedFallbackAdmin = async (): Promise<boolean> => {
         if (asParticipant) return false;
         if (!AUTHORIZED_ADMIN_EMAILS.has(cleanEmail)) return false;
         if (!password) return false;
         const digest = await sha256Hex(password);
         return digest === FALLBACK_ADMIN_PASSWORD_SHA256;
+      };
+
+      const completeLocalStaffSignIn = (staffProfile: Profile) => {
+        failedLoginAttempts = 0;
+        try {
+          localStorage.setItem('aigms_auth_profile', JSON.stringify(staffProfile));
+          localStorage.setItem('aigms_auth_user', JSON.stringify({ id: staffProfile.id, email: staffProfile.email }));
+        } catch {}
+        setUser({ id: staffProfile.id, email: cleanEmail } as User);
+        setProfile(staffProfile);
+        setProfileFetchAttempted(true);
+        return { error: null, role: staffProfile.role, isStaff: STAFF_ROLES.includes(staffProfile.role) };
       };
 
       const recordFailedAttempt = () => {
@@ -315,20 +392,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Offline / dev mode fallback when Supabase is not configured
       if (!isSupabaseConfigured) {
+        const managedProfile = await verifyManagedStaffAccount();
+        if (managedProfile) {
+          return completeLocalStaffSignIn(managedProfile);
+        }
         if (await verifyAuthorizedFallbackAdmin()) {
-          failedLoginAttempts = 0;
           const mock = await resolveMockProfile(cleanEmail, false);
-          try {
-            localStorage.setItem('aigms_auth_profile', JSON.stringify(mock));
-            localStorage.setItem('aigms_auth_user', JSON.stringify({ id: mock.id, email: mock.email }));
-          } catch {}
-          setUser({ id: mock.id, email: cleanEmail } as User);
-          setProfile(mock);
-          setProfileFetchAttempted(true);
-          return { error: null, role: mock.role, isStaff: true };
+          return completeLocalStaffSignIn(mock);
         }
         recordFailedAttempt();
         return { error: 'Invalid email or password.' };
+      }
+
+      // Check Super Admin-created managed accounts (Admin / Farm Staff) first
+      const managedProfile = await verifyManagedStaffAccount();
+      if (managedProfile) {
+        return completeLocalStaffSignIn(managedProfile);
       }
 
       const race = <T,>(p: Promise<T>, ms: number): Promise<T | null> =>
@@ -447,7 +526,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const isStaff = () => !!profile && STAFF_ROLES.includes(profile.role);
 
-  const isSuperAdmin = () => hasRole('super_admin');
+  const isSuperAdmin = () => hasRole('super_admin', 'd3_technical_admin');
+  const isFarmStaff = () => hasRole('field_team');
   const isParticipant = () => hasRole('participant');
 
   const value: AuthContextValue = {
@@ -466,6 +546,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     hasRole,
     isStaff,
     isSuperAdmin,
+    isFarmStaff,
     isParticipant,
   };
 

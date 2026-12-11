@@ -803,3 +803,73 @@ export function validateOrderCandidate(
     normalizedPortions: Array.from({ length: input.qurban_entries.length }, () => null),
   };
 }
+
+/**
+ * Computes a salted SHA-256 hex digest for Super Admin-managed staff / farm credentials.
+ * Never store plaintext passwords in browser storage or cloud sync state.
+ */
+export async function hashStaffPassword(email: string, password: string): Promise<string> {
+  const payload = `aigms-staff:${email.trim().toLowerCase()}:${password}`;
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const data = new TextEncoder().encode(payload);
+    const buf = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(buf))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return '';
+}
+
+const FARM_OVERDUE_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Returns true if an active Indonesia Breeding animal is overdue for a monthly weight update
+ * (no weight recorded yet or last weight entry is older than 30 days).
+ */
+export function isBreedingWeightOverdue(
+  animal: {
+    status: string;
+    current_weight_kg?: number;
+    weight_history?: ReadonlyArray<{ recorded_at: string }>;
+    created_at?: string;
+  },
+  referenceDate: Date = new Date(),
+): boolean {
+  if (['slaughtered', 'processed', 'completed', 'rejected'].includes(animal.status)) {
+    return false;
+  }
+  const history = animal.weight_history ?? [];
+  if (history.length === 0) {
+    return !animal.current_weight_kg || animal.current_weight_kg <= 0;
+  }
+  const latestTs = Math.max(
+    ...history.map(h => Date.parse(h.recorded_at)).filter(ts => Number.isFinite(ts)),
+  );
+  if (!Number.isFinite(latestTs)) return true;
+  return referenceDate.getTime() - latestTs > FARM_OVERDUE_DAYS * DAY_MS;
+}
+
+/**
+ * Returns true if an active Indonesia Breeding animal is due for a health checkup
+ * (marked checkup_due / needs_attention, or no inspection in the last 30 days).
+ */
+export function isBreedingHealthCheckDue(
+  animal: {
+    status: string;
+    health_status?: string | null;
+    last_inspection?: string | null;
+  },
+  referenceDate: Date = new Date(),
+): boolean {
+  if (['slaughtered', 'processed', 'completed', 'rejected'].includes(animal.status)) {
+    return false;
+  }
+  if (animal.health_status === 'needs_attention' || animal.health_status === 'checkup_due') {
+    return true;
+  }
+  if (!animal.last_inspection) return true;
+  const ts = Date.parse(animal.last_inspection);
+  if (!Number.isFinite(ts)) return true;
+  return referenceDate.getTime() - ts > FARM_OVERDUE_DAYS * DAY_MS;
+}

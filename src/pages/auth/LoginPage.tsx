@@ -221,13 +221,20 @@ export function LoginPage() {
 
     if (!password) return;
     setLoading(true);
-    const { error, isStaff: staffUser } = await signIn(email, password, false);
+    const { error, role: signedRole, isStaff: staffUser } = await signIn(email, password, false);
     setLoading(false);
     if (error) {
       toast('error', 'Sign in failed', error);
     } else {
       toast('success', 'Welcome back!');
-      const targetPath = (location.state as { from?: { pathname?: string } })?.from?.pathname || (!staffUser ? '/portal' : '/admin');
+      const defaultDest =
+        signedRole === 'field_team'
+          ? '/farm'
+          : !staffUser
+            ? '/portal'
+            : '/admin';
+      const fromPath = (location.state as { from?: { pathname?: string } })?.from?.pathname;
+      const targetPath = signedRole === 'field_team' ? '/farm' : (fromPath || defaultDest);
       navigate(targetPath, { replace: true });
     }
   };

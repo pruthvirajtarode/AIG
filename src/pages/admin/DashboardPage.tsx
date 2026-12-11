@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ShoppingCart, CreditCard, Dog, Truck, Award,
   TrendingUp, TrendingDown, AlertTriangle,
-  ArrowUpRight, Activity, Radio, RefreshCw,
+  ArrowUpRight, Activity, Radio, RefreshCw, Sprout, CheckCircle2, Clock, HeartPulse, Scale,
 } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -13,7 +13,16 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useToast } from '@/contexts/ToastContext';
 import { useAppData } from '@/contexts/AppDataContext';
-import { formatDeliveryPortion, formatPaymentMethod, formatServiceType, summarizeOrderPortions } from '@/lib/orderRules';
+import {
+  formatDeliveryPortion,
+  formatPaymentMethod,
+  formatServiceType,
+  isBreedingProgramme,
+  isBreedingWeightOverdue,
+  isBreedingHealthCheckDue,
+  normaliseProgrammeMatch,
+  summarizeOrderPortions,
+} from '@/lib/orderRules';
 
 // ── Mock data ────────────────────────────────────────────────
 const REVENUE_DATA = [
@@ -141,12 +150,42 @@ const PieTooltip = ({ active, payload }: any) => {
 export function DashboardPage() {
   usePageTitle('Dashboard');
   const { toast } = useToast();
-  const { orders, animals, payments, deliveries, certificates, exceptions, refreshFromCloud, isCloudSyncing, lastCloudSync } = useAppData();
+  const { orders, animals, payments, deliveries, certificates, programmes, exceptions, refreshFromCloud, isCloudSyncing, lastCloudSync } = useAppData();
   const [liveMode, setLiveMode] = useState(false);
+  const [subView, setSubView] = useState<'overview' | 'finance' | 'farm'>('overview');
 
   // Compute live stats from real data
+  const activeOrders = orders.filter(o => o.status !== 'cancelled' && o.status !== 'refunded');
   const totalOrders = orders.filter(o => o.status !== 'cancelled').length;
-  const totalRevenue = payments.filter(p => p.status === 'verified').reduce((s, p) => s + p.amount, 0);
+  const verifiedPayments = payments.filter(p => p.status === 'verified');
+  const pendingPayments = payments.filter(p => ['pending', 'submitted', 'under_review'].includes(p.status));
+  const totalRevenue = verifiedPayments.reduce((s, p) => s + p.amount, 0);
+  const pendingRevenue = pendingPayments.reduce((s, p) => s + p.amount, 0);
+  const pendingPaymentOrders = activeOrders.filter(o =>
+    ['pending_payment', 'payment_submitted', 'payment_under_review', 'payment_rejected'].includes(o.status),
+  );
+  const installmentPendingOrders = activeOrders.filter(
+    o => o.payment_method === 'installment' && (o.installments_paid ?? 0) < (o.installment_count ?? 2),
+  );
+  const overdueInstallmentOrders = installmentPendingOrders.filter(o =>
+    (o.installment_schedule ?? []).some(
+      s => s.status === 'pending' && Date.parse(s.dueDate) < Date.now(),
+    ),
+  );
+
+  // Indonesia Breeding Farm sub-dashboard metrics
+  const breedingAnimals = animals.filter(a => {
+    const prog = programmes.find(
+      p => (a.programme_id && p.id === a.programme_id) ||
+        (a.programme && normaliseProgrammeMatch(p.name) === normaliseProgrammeMatch(a.programme)),
+    );
+    return isBreedingProgramme(a.programme, prog?.supports_weight_timeline);
+  });
+  const farmOverdueWeight = breedingAnimals.filter(a => isBreedingWeightOverdue(a));
+  const farmHealthDue = breedingAnimals.filter(a => isBreedingHealthCheckDue(a));
+  const farmSlaughtered = breedingAnimals.filter(a =>
+    ['slaughtered', 'processed', 'completed'].includes(a.status),
+  );
   const reservedAnimals = animals.filter(a => a.status === 'reserved').length;
   const allocatedAnimals = animals.filter(a =>
     ['reserved', 'allocated', 'growing', 'inspection_pending', 'inspection_passed', 'qurban_ready', 'slaughtered', 'processed', 'completed'].includes(a.status)
@@ -336,6 +375,220 @@ export function DashboardPage() {
         </div>
       </div>
 
+      {/* Sub-Dashboard Switcher (Overview | Finance | Farm - Indonesia Breeding) */}
+      <div
+        style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}
+        data-testid="dashboard-subview-tabs"
+      >
+        <button
+          type="button"
+          className={`btn btn-sm ${subView === 'overview' ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setSubView('overview')}
+          data-testid="dashboard-tab-overview"
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          className={`btn btn-sm ${subView === 'finance' ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setSubView('finance')}
+          data-testid="dashboard-tab-finance"
+          style={{ gap: '0.4rem' }}
+        >
+          <CreditCard size={14} />
+          Finance Dashboard
+        </button>
+        <button
+          type="button"
+          className={`btn btn-sm ${subView === 'farm' ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setSubView('farm')}
+          data-testid="dashboard-tab-farm"
+          style={{ gap: '0.4rem' }}
+        >
+          <Sprout size={14} />
+          Farm Dashboard (Indonesia Breeding)
+        </button>
+      </div>
+
+      {subView === 'finance' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginBottom: '1.5rem' }} data-testid="finance-subdashboard">
+          <div className="stats-grid">
+            <StatCard
+              icon={CreditCard}
+              iconBg="linear-gradient(135deg, #155f41, #22c55e)"
+              label="Verified Revenue"
+              value={`SGD ${totalRevenue.toLocaleString()}`}
+              subtitle={`${verifiedPayments.length} verified payment${verifiedPayments.length === 1 ? '' : 's'}`}
+            />
+            <StatCard
+              icon={Clock}
+              iconBg="linear-gradient(135deg, #5f4115, #eab308)"
+              label="Pending Payments"
+              value={`${pendingPaymentOrders.length} orders`}
+              subtitle={`SGD ${pendingRevenue.toLocaleString()} awaiting verification`}
+            />
+            <StatCard
+              icon={CheckCircle2}
+              iconBg="linear-gradient(135deg, #1e3a5f, #3b82f6)"
+              label="Verified Payments"
+              value={String(verifiedPayments.length)}
+            />
+            <StatCard
+              icon={AlertTriangle}
+              iconBg="linear-gradient(135deg, #4b1d1d, #f97316)"
+              label="Instalment Pending"
+              value={`${installmentPendingOrders.length} orders`}
+              subtitle={overdueInstallmentOrders.length > 0 ? `${overdueInstallmentOrders.length} overdue instalment(s)` : 'All schedules up to date'}
+            />
+          </div>
+
+          <div className="card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
+              <div>
+                <div className="heading-md">Pending &amp; Instalment Payment Watchlist</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  Orders awaiting payment verification or remaining instalments
+                </div>
+              </div>
+              <Link to="/admin/payments" className="btn btn-primary btn-sm">
+                Open Payments →
+              </Link>
+            </div>
+            <div className="table-container" style={{ border: '1px solid var(--border-subtle)' }}>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Order Ref</th>
+                    <th>Participant</th>
+                    <th>Programme</th>
+                    <th>Method</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...pendingPaymentOrders, ...installmentPendingOrders.filter(i => !pendingPaymentOrders.some(p => p.id === i.id))].length === 0 ? (
+                    <tr>
+                      <td colSpan={6} style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)' }}>
+                        All orders are paid and verified.
+                      </td>
+                    </tr>
+                  ) : (
+                    [...pendingPaymentOrders, ...installmentPendingOrders.filter(i => !pendingPaymentOrders.some(p => p.id === i.id))].map(o => (
+                      <tr key={o.id}>
+                        <td style={{ fontFamily: 'monospace', color: 'var(--aig-green-300)', fontWeight: 600 }}>{o.order_ref}</td>
+                        <td>{o.participant}</td>
+                        <td style={{ color: 'var(--text-muted)' }}>{o.programme}</td>
+                        <td>
+                          {formatPaymentMethod(o.payment_method)}
+                          {o.payment_method === 'installment' && o.installment_count
+                            ? ` (${o.installments_paid ?? 0}/${o.installment_count})`
+                            : ''}
+                        </td>
+                        <td style={{ fontWeight: 600 }}>{o.currency} {o.total_amount.toLocaleString()}</td>
+                        <td><StatusBadge status={o.status} size="sm" /></td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {subView === 'farm' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginBottom: '1.5rem' }} data-testid="farm-subdashboard">
+          <div className="stats-grid">
+            <StatCard
+              icon={Sprout}
+              iconBg="linear-gradient(135deg, #155f41, #22c55e)"
+              label="Indonesia Breeding"
+              value={String(breedingAnimals.length)}
+              subtitle="Mapped strictly to Indonesia Breeding"
+            />
+            <StatCard
+              icon={Scale}
+              iconBg="linear-gradient(135deg, #5f4115, #f59e0b)"
+              label="Overdue Weight"
+              value={String(farmOverdueWeight.length)}
+              subtitle="No weight or >30 days old"
+            />
+            <StatCard
+              icon={HeartPulse}
+              iconBg="linear-gradient(135deg, #5f2b15, #f97316)"
+              label="Health Checkup Due"
+              value={String(farmHealthDue.length)}
+              subtitle="Pending checkup or vet attention"
+            />
+            <StatCard
+              icon={CheckCircle2}
+              iconBg="linear-gradient(135deg, #1a4a3a, #14b8a6)"
+              label="Slaughtered / Done"
+              value={String(farmSlaughtered.length)}
+            />
+          </div>
+
+          <div className="card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
+              <div>
+                <div className="heading-md">Indonesia Breeding Livestock Tracker</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  Monitor overdue monthly weights, health checkups, RFID tags, and slaughter dates
+                </div>
+              </div>
+              <Link to="/farm" className="btn btn-primary btn-sm" style={{ gap: '0.35rem' }}>
+                <Sprout size={14} /> Open Farm Portal →
+              </Link>
+            </div>
+            <div className="table-container" style={{ border: '1px solid var(--border-subtle)' }}>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Animal Code</th>
+                    <th>Order Ref</th>
+                    <th>Name Holder</th>
+                    <th>Weight</th>
+                    <th>Health</th>
+                    <th>RFID / Tag</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {breedingAnimals.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)' }}>
+                        No Indonesia Breeding animals allocated yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    breedingAnimals.map(a => (
+                      <tr key={a.id}>
+                        <td style={{ fontFamily: 'monospace', color: 'var(--aig-green-300)', fontWeight: 600 }}>{a.animal_code || a.animal_ref}</td>
+                        <td style={{ fontFamily: 'monospace' }}>{a.order_ref || '-'}</td>
+                        <td>{a.qurban_name_holder || '-'}</td>
+                        <td>
+                          {a.current_weight_kg > 0 ? `${a.current_weight_kg} kg` : 'Not recorded'}{' '}
+                          {isBreedingWeightOverdue(a) && <span className="badge badge-yellow" style={{ fontSize: '0.65rem' }}>Overdue</span>}
+                        </td>
+                        <td>
+                          {a.health_status ? a.health_status.replace(/_/g, ' ') : 'Pending'}{' '}
+                          {isBreedingHealthCheckDue(a) && <span className="badge badge-orange" style={{ fontSize: '0.65rem' }}>Due</span>}
+                        </td>
+                        <td style={{ fontFamily: 'monospace' }}>{a.rfid_tag || a.tag_number || '-'}</td>
+                        <td style={{ textTransform: 'capitalize' }}>{a.status.replace(/_/g, ' ')}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {subView === 'overview' && (
+      <>
       {/* KPI Stats */}
       <div className="stats-grid">
         <StatCard
@@ -581,6 +834,8 @@ export function DashboardPage() {
           </table>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

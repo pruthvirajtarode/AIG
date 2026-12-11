@@ -1,12 +1,18 @@
 import React, { useState } from 'react';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { Settings, Bell, Shield, Globe, CreditCard, Save, ChevronRight, Send, Mail, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import {
+  Settings, Bell, Shield, Globe, CreditCard, Save, ChevronRight, Send, Mail,
+  AlertTriangle, CheckCircle2, Users, UserPlus, Trash2, Eye, EyeOff, Sprout, Link2,
+} from 'lucide-react';
 import { useToast } from '@/contexts/ToastContext';
-import { OFFICIAL_WHATSAPP_DISPLAY, OFFICIAL_WHATSAPP_NUMBER } from '@/lib/orderRules';
+import { useAuth } from '@/contexts/AuthContext';
+import { useAppData, type AppStaffRole } from '@/contexts/AppDataContext';
+import { OFFICIAL_WHATSAPP_DISPLAY, OFFICIAL_WHATSAPP_NUMBER, hashStaffPassword } from '@/lib/orderRules';
 import { notificationService, WHATSAPP_TEMPLATE_REGISTRY } from '@/services/notificationService';
 
 const TABS = [
   { id: 'general', label: 'General', icon: Settings },
+  { id: 'team', label: 'Team & Access', icon: Users },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'security', label: 'Security', icon: Shield },
   { id: 'integrations', label: 'Integrations', icon: Globe },
@@ -572,6 +578,31 @@ function IntegrationsSettings() {
         )}
       </div>
 
+      {/* Website Order Sync Webhook Spec */}
+      <div className="card" data-testid="website-sync-integration-card">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.4rem' }}>
+          <Link2 size={18} color="var(--aig-green-300)" />
+          <div className="heading-md">Website Order Auto-Sync (Webhook Ready)</div>
+        </div>
+        <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: '0.875rem' }}>
+          Connect Al Ihsan Group&apos;s main website checkout directly to AIGSuite so verified website orders flow into Orders and Animals automatically with zero manual entry.
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }} className="settings-grid-2">
+          <div style={{ padding: '0.75rem', borderRadius: 8, background: 'var(--surface-700)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>Webhook Endpoint</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--aig-green-300)', wordBreak: 'break-all' }}>
+              POST /functions/v1/website-order-sync
+            </div>
+          </div>
+          <div style={{ padding: '0.75rem', borderRadius: 8, background: 'var(--surface-700)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>Auth Header &amp; Idempotency</div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--gold-400)' }}>
+              X-AIG-Webhook-Secret · Idempotent by order_ref
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Approved WhatsApp Utility Template Registry (11 Events) */}
       <div className="card">
         <div className="heading-md" style={{ marginBottom: '0.35rem' }}>WhatsApp Utility Template Registry ({diag.approvedTemplateCount} Templates)</div>
@@ -607,6 +638,285 @@ function IntegrationsSettings() {
   );
 }
 
+function TeamAccessSettings() {
+  const { isSuperAdmin } = useAuth();
+  const { staffAccounts = [], addStaffAccount, updateStaffAccount, deleteStaffAccount } = useAppData();
+  const { toast } = useToast();
+
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [role, setRole] = useState<AppStaffRole>('field_team');
+  const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const canManage = isSuperAdmin();
+
+  const roleLabel = (r: AppStaffRole) =>
+    r === 'super_admin'
+      ? 'Super Admin'
+      : r === 'operations_admin'
+        ? 'Admin'
+        : 'Farm Staff (Indonesia Breeding)';
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManage) {
+      toast('error', 'Super Admin Only', 'Only Super Admin accounts can create or edit team access.');
+      return;
+    }
+    const cleanName = fullName.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanName || !cleanEmail || !cleanEmail.includes('@')) {
+      toast('error', 'Missing details', 'Please enter a valid full name and email address.');
+      return;
+    }
+    if (password.length < 8) {
+      toast('error', 'Weak password', 'Password must be at least 8 characters long.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const passwordHash = await hashStaffPassword(cleanEmail, password);
+      const created = addStaffAccount({
+        full_name: cleanName,
+        email: cleanEmail,
+        phone: phone.trim() || undefined,
+        role,
+        password_hash: passwordHash,
+      });
+      toast(
+        'success',
+        'Access created',
+        `${roleLabel(created.role)} account created for ${created.full_name} (${created.email}).`,
+      );
+      setFullName('');
+      setEmail('');
+      setPhone('');
+      setPassword('');
+    } catch (err) {
+      toast('error', 'Could not create account', err instanceof Error ? err.message : 'Unexpected error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }} data-testid="team-access-settings-panel">
+      <div className="card">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <UserPlus size={18} color="var(--aig-green-300)" />
+            <div className="heading-md">Create Admin &amp; Farm Access</div>
+          </div>
+          <span className="badge badge-green">Super Admin Control</span>
+        </div>
+        <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
+          Super Admins can provision Admin staff logins and dedicated Farm Staff logins. Farm Staff accounts are strictly mapped to the <strong>Indonesia Breeding Programme</strong> and open the simplified mobile Farm Portal (<code>/farm</code>).
+        </div>
+
+        {!canManage ? (
+          <div style={{ padding: '0.875rem 1rem', borderRadius: 8, background: 'rgba(212,168,50,0.08)', border: '1px solid rgba(212,168,50,0.3)', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+            Only Super Admin users can create or revoke Admin and Farm Staff accounts.
+          </div>
+        ) : (
+          <form onSubmit={handleCreate}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }} className="settings-grid-2">
+              <div className="form-group">
+                <label className="form-label" htmlFor="staff-full-name">Full Name *</label>
+                <input
+                  id="staff-full-name"
+                  data-testid="staff-full-name-input"
+                  className="form-input"
+                  placeholder="e.g. Pak Ahmad (Farm Manager)"
+                  value={fullName}
+                  onChange={e => setFullName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="staff-email">Email Address *</label>
+                <input
+                  id="staff-email"
+                  data-testid="staff-email-input"
+                  type="email"
+                  className="form-input"
+                  placeholder="e.g. farm.indonesia@alihsangroup.sg"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="staff-phone">Contact Number</label>
+                <input
+                  id="staff-phone"
+                  className="form-input"
+                  placeholder="+65 / +62 ..."
+                  value={phone}
+                  onChange={e => setPhone(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="staff-role">Access Role *</label>
+                <select
+                  id="staff-role"
+                  data-testid="staff-role-select"
+                  className="form-input form-select"
+                  value={role}
+                  onChange={e => setRole(e.target.value as AppStaffRole)}
+                >
+                  <option value="field_team">Farm Staff (Indonesia Breeding Only)</option>
+                  <option value="operations_admin">Admin (Operations &amp; Orders)</option>
+                  <option value="super_admin">Super Admin (Full Access)</option>
+                </select>
+              </div>
+              <div className="form-group col-span-2">
+                <label className="form-label" htmlFor="staff-password">Initial Password * (min 8 characters)</label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    id="staff-password"
+                    data-testid="staff-password-input"
+                    type={showPass ? 'text' : 'password'}
+                    className="form-input"
+                    placeholder="Enter a strong password (min 8 characters)"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    minLength={8}
+                    required
+                    style={{ paddingRight: '2.5rem' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass(s => !s)}
+                    aria-label={showPass ? 'Hide password' : 'Show password'}
+                    style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+                  >
+                    {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {role === 'field_team' && (
+              <div style={{
+                marginTop: '0.25rem',
+                marginBottom: '1rem',
+                padding: '0.625rem 0.875rem',
+                borderRadius: 8,
+                background: 'rgba(47,168,118,0.08)',
+                border: '1px solid rgba(47,168,118,0.28)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                fontSize: '0.78rem',
+                color: 'var(--aig-green-200)',
+              }}>
+                <Sprout size={15} style={{ flexShrink: 0 }} />
+                <span>
+                  Mapped strictly to <strong>Indonesia Breeding Programme</strong> only. On sign-in, this user opens the simple 4-button Farm Portal (Weight, Health, Photo/Video, Slaughter Date) and can save it to their phone home screen.
+                </span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={saving}
+              data-testid="create-staff-account-btn"
+              style={{ gap: '0.5rem' }}
+            >
+              <UserPlus size={15} />
+              {saving ? 'Creating...' : 'Create Account'}
+            </button>
+          </form>
+        )}
+      </div>
+
+      {/* Managed Accounts List */}
+      <div className="card">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div className="heading-md">Managed Admin &amp; Farm Accounts ({staffAccounts.length})</div>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Synced across devices</span>
+        </div>
+
+        {staffAccounts.length === 0 ? (
+          <div style={{ padding: '1.25rem', textAlign: 'center', borderRadius: 8, background: 'var(--surface-700)', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+            No team or farm accounts created yet. Use the form above to add an Admin or Farm Staff login.
+          </div>
+        ) : (
+          <div className="table-container" style={{ border: '1px solid var(--border-subtle)' }}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Name &amp; Email</th>
+                  <th>Role</th>
+                  <th>Programme Scope</th>
+                  <th>Status</th>
+                  {canManage && <th style={{ textAlign: 'right' }}>Actions</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {staffAccounts.map(acc => (
+                  <tr key={acc.id} data-testid={`staff-row-${acc.email}`}>
+                    <td>
+                      <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{acc.full_name}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{acc.email}{acc.phone ? ` · ${acc.phone}` : ''}</div>
+                    </td>
+                    <td>
+                      <span className={`badge ${acc.role === 'field_team' ? 'badge-teal' : acc.role === 'super_admin' ? 'badge-gold' : 'badge-green'}`}>
+                        {roleLabel(acc.role)}
+                      </span>
+                    </td>
+                    <td style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                      {acc.programme_scope === 'indonesia_breeding' ? 'Indonesia Breeding Only' : 'All Programmes'}
+                    </td>
+                    <td>
+                      <span className={`badge ${acc.is_active ? 'badge-green' : 'badge-gray'}`}>
+                        {acc.is_active ? 'Active' : 'Disabled'}
+                      </span>
+                    </td>
+                    {canManage && (
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: '0.375rem' }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              updateStaffAccount(acc.id, { is_active: !acc.is_active });
+                              toast('info', 'Status updated', `${acc.full_name} is now ${!acc.is_active ? 'Active' : 'Disabled'}.`);
+                            }}
+                          >
+                            {acc.is_active ? 'Disable' : 'Enable'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', color: '#f87171' }}
+                            onClick={() => {
+                              deleteStaffAccount(acc.id);
+                              toast('success', 'Removed', `Removed access for ${acc.full_name}.`);
+                            }}
+                            aria-label={`Remove ${acc.full_name}`}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function SettingsPage() {
   usePageTitle('Settings');
   const { toast } = useToast();
@@ -633,6 +943,7 @@ export function SettingsPage() {
             return (
               <button
                 key={tab.id}
+                data-testid={`settings-tab-${tab.id}`}
                 className={`nav-item ${activeTab === tab.id ? 'active' : ''}`}
                 style={{ width: '100%', border: 'none', background: 'none', justifyContent: 'flex-start', marginBottom: '0.125rem' }}
                 onClick={() => setActiveTab(tab.id)}
@@ -648,6 +959,7 @@ export function SettingsPage() {
         {/* Settings Content */}
         <div>
           {activeTab === 'general' && <GeneralSettings />}
+          {activeTab === 'team' && <TeamAccessSettings />}
           {activeTab === 'notifications' && <NotificationSettings />}
           {activeTab === 'security' && <SecuritySettings />}
           {activeTab === 'integrations' && <IntegrationsSettings />}

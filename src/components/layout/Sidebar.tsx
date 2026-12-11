@@ -4,7 +4,7 @@ import {
   LayoutDashboard, ShoppingCart, CreditCard, Dog,
   Truck, Award, AlertTriangle, FileText, Settings,
   ChevronLeft, ChevronRight, BookOpen, Package, UserCheck,
-  Bell, LogOut, LogIn, X,
+  Bell, LogOut, LogIn, X, Sprout,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppData } from '@/contexts/AppDataContext';
@@ -70,10 +70,11 @@ export function Sidebar({
       {
         label: 'Operations',
         items: [
-          { label: 'Orders',    icon: ShoppingCart, path: '/admin/orders' },
-          { label: 'Payments',  icon: CreditCard,   path: '/admin/payments' },
-          { label: 'Animals',   icon: Dog,          path: '/admin/animals' },
-          { label: 'Suppliers', icon: Package,      path: '/admin/suppliers' },
+          { label: 'Orders',      icon: ShoppingCart, path: '/admin/orders' },
+          { label: 'Payments',    icon: CreditCard,   path: '/admin/payments' },
+          { label: 'Animals',     icon: Dog,          path: '/admin/animals' },
+          { label: 'Farm Portal', icon: Sprout,       path: '/farm' },
+          { label: 'Suppliers',   icon: Package,      path: '/admin/suppliers' },
         ],
       },
       {
