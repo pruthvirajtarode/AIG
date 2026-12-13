@@ -214,4 +214,52 @@ describe('Participant Portal Direct Tracking & Order Deep-Linking', () => {
     expect(certSpec).toBeDefined();
     expect(certSpec.requiredVariables).toEqual(['participant_name', 'certificate_ref', 'order_ref', 'programme']);
   });
+
+  it('clears all portal storage, sessionStorage, and auth cache keys on Sign Out / Switch', async () => {
+    const { usePortalSession, PORTAL_EMAIL_STORAGE_KEY, PORTAL_ORDER_STORAGE_KEY, PORTAL_NAME_STORAGE_KEY, PORTAL_PHONE_STORAGE_KEY } =
+      await import('@/hooks/usePortalSession');
+
+    const sessStorage = new MemoryStorage();
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      value: sessStorage,
+      configurable: true,
+      writable: true,
+    });
+
+    localStorage.setItem(PORTAL_EMAIL_STORAGE_KEY, 'ahmad@example.com');
+    localStorage.setItem(PORTAL_ORDER_STORAGE_KEY, 'ORD-10001');
+    localStorage.setItem(PORTAL_NAME_STORAGE_KEY, 'Haji Ahmad bin Ibrahim');
+    localStorage.setItem(PORTAL_PHONE_STORAGE_KEY, '+6591234567');
+    localStorage.setItem('aigms_tracked_order', 'ORD-10001');
+    localStorage.setItem('aigms_auth_profile', JSON.stringify({ id: 'p1', role: 'participant', email: 'ahmad@example.com' }));
+    localStorage.setItem('aigms_auth_user', JSON.stringify({ id: 'p1', email: 'ahmad@example.com' }));
+    sessStorage.setItem('aigms_latest_created_order', 'ORD-10001');
+    sessStorage.setItem('aigms_tracked_order', 'ORD-10001');
+
+    let capturedSignOut: (() => void) | null = null;
+    function SignOutCapture() {
+      const s = usePortalSession();
+      capturedSignOut = s.signOut;
+      return null;
+    }
+
+    renderPortalAt('/portal?order=ORD-10001', <SignOutCapture />);
+    expect(capturedSignOut).toBeTypeOf('function');
+    capturedSignOut!();
+
+    expect(localStorage.getItem(PORTAL_EMAIL_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(PORTAL_ORDER_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(PORTAL_NAME_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(PORTAL_PHONE_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem('aigms_tracked_order')).toBeNull();
+    expect(localStorage.getItem('aigms_auth_profile')).toBeNull();
+    expect(localStorage.getItem('aigms_auth_user')).toBeNull();
+    expect(sessStorage.getItem('aigms_latest_created_order')).toBeNull();
+    expect(sessStorage.getItem('aigms_tracked_order')).toBeNull();
+
+    // After signing out, rendering /portal must show the Participant Sign In screen instead of stale orders
+    const afterSignOutHtml = renderPortalAt('/portal', <PortalDashboardPage />);
+    expect(afterSignOutHtml).toContain('Order Name');
+    expect(afterSignOutHtml).not.toContain('ORD-10001');
+  });
 });

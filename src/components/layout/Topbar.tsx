@@ -108,14 +108,15 @@ export function Topbar({ title, onMenuClick }: TopbarProps) {
 
   const handleSignOut = async () => {
     setProfileMenuOpen(false);
-    if (inPortal && portalSession.isSignedIn) {
+    const staffUser = isStaff();
+    if (inPortal) {
       portalSession.signOut();
     }
-    if (!inPortal || !isStaff()) {
+    if (!inPortal || !staffUser) {
       await signOut();
     }
     toast('info', 'Signed Out', 'You have been signed out successfully.');
-    navigate(inPortal ? '/portal' : '/login');
+    navigate(inPortal ? (staffUser ? '/portal' : '/login?mode=participant') : '/login', { replace: true });
   };
 
   // Quick search across workspace (scoped strictly to portal vs staff admin)

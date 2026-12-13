@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Scale, HeartPulse, Camera, CalendarCheck, Search, RefreshCw,
   LogOut, ArrowLeft, Smartphone, Tag, CheckCircle2, AlertTriangle, X, Sprout, Upload,
@@ -36,6 +36,7 @@ function rankAnimal(status: AnimalStatus): number {
 
 export function FarmPortalPage() {
   usePageTitle('Farm Portal - Indonesia Breeding');
+  const navigate = useNavigate();
   const { profile, isFarmStaff, signOut } = useAuth();
   const { animals, programmes, updateAnimal, refreshFromCloud, isCloudSyncing } = useAppData();
   const { toast } = useToast();
@@ -295,7 +296,10 @@ export function FarmPortalPage() {
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => void signOut()}
+              onClick={async () => {
+                await signOut();
+                navigate('/login', { replace: true });
+              }}
               style={{ gap: '0.35rem', color: '#f87171' }}
             >
               <LogOut size={14} />

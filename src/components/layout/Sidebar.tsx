@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { NavLink, Link, useLocation } from 'react-router-dom';
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, ShoppingCart, CreditCard, Dog,
   Truck, Award, AlertTriangle, FileText, Settings,
@@ -50,6 +50,7 @@ export function Sidebar({
   const { exceptions } = useAppData();
   const [internalCollapsed, setInternalCollapsed] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   const collapsed = controlledCollapsed ?? internalCollapsed;
   const handleToggleCollapse = () => {
@@ -146,13 +147,19 @@ export function Sidebar({
   const handleNavClick = () => { if (onClose) onClose(); };
 
   const handleSignOut = async () => {
-    if (inPortal && portalSession.isSignedIn) {
+    const staffUser = isStaff();
+    if (inPortal) {
       portalSession.signOut();
     }
-    if (!inPortal || !isStaff()) {
+    if (!inPortal || !staffUser) {
       await signOut();
     }
     if (onClose) onClose();
+    if (inPortal) {
+      navigate(staffUser ? '/portal' : '/login?mode=participant', { replace: true });
+    } else {
+      navigate('/login', { replace: true });
+    }
   };
 
   const sidebarClass = [

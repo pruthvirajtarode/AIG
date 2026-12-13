@@ -37,9 +37,9 @@ export interface UsePortalSessionResult {
 }
 
 export function usePortalSession(): UsePortalSessionResult {
-  const { user, profile, isStaff } = useAuth();
+  const { user, profile, isStaff, signOut: authSignOut } = useAuth();
   const { orders, participants, certificates, exceptions, refreshFromCloud } = useAppData();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const urlOrderParam = (searchParams.get('order') || searchParams.get('ref') || '').trim().toUpperCase();
   const urlEmailParam = normaliseEmail(searchParams.get('email'));
@@ -422,7 +422,7 @@ export function usePortalSession(): UsePortalSessionResult {
     return { success: true, name: matchedName };
   }, [orders, participants, exceptions, isStaffUser, refreshFromCloud]);
 
-  // Sign out participant
+  // Sign out participant cleanly (clears localStorage, sessionStorage, URL params, and non-staff auth)
   const signOut = useCallback(() => {
     try {
       globalThis.localStorage?.removeItem(PORTAL_EMAIL_STORAGE_KEY);
@@ -432,14 +432,41 @@ export function usePortalSession(): UsePortalSessionResult {
       globalThis.localStorage?.removeItem('aigms_tracked_order');
       globalThis.localStorage?.removeItem('aigms_latest_created_order');
     } catch {}
+    try {
+      globalThis.sessionStorage?.removeItem('aigms_tracked_order');
+      globalThis.sessionStorage?.removeItem('aigms_latest_created_order');
+    } catch {}
+
     setStoredEmail(null);
     setStoredOrderRef(null);
     setStoredOrderName(null);
     setStoredContactNumber(null);
+
+    // Clear URL query parameters that would otherwise immediately re-authenticate the portal
+    try {
+      const nextParams = new URLSearchParams(searchParams);
+      let changed = false;
+      for (const key of ['order', 'ref', 'email', 'name', 'phone', 'contact']) {
+        if (nextParams.has(key)) {
+          nextParams.delete(key);
+          changed = true;
+        }
+      }
+      if (changed) {
+        setSearchParams(nextParams, { replace: true });
+      }
+    } catch {}
+
+    // If signed in as a non-staff participant in AuthContext, clear auth state too
+    // so activeEmail never falls back to authUserEmail and keeps isSignedIn true
+    if (!isStaffUser) {
+      void authSignOut();
+    }
+
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(PORTAL_SESSION_EVENT));
     }
-  }, []);
+  }, [authSignOut, isStaffUser, searchParams, setSearchParams]);
 
   return {
     sessionEmail: activeEmail,

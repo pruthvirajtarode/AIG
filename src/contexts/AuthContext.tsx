@@ -516,7 +516,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setSession(null);
     setProfileFetchAttempted(false);
-    await supabase.auth.signOut();
+    try {
+      await Promise.race([
+        supabase.auth.signOut(),
+        new Promise<void>(resolve => setTimeout(resolve, 2000)),
+      ]);
+    } catch {
+      // Ignore network/session errors during sign out; local session is already cleared
+    }
   };
 
   const hasRole = (...roles: UserRole[]): boolean => {
