@@ -3048,4 +3048,66 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     ctx = store.getState();
     expect(ctx.staffAccounts?.some(s => s.id === adminAcc.id)).toBe(false);
   });
+
+  it('TEST 35: Website sync mapper covers all 11 Qurban + 5 Aqiqah Ethertronix programmes, UUID map, and HMAC-SHA256 verification', async () => {
+    const { resolveWebsiteProgramme, computeWebsiteWebhookSignature, constantTimeEqual } = await import(
+      '@/lib/websiteSyncMapper'
+    );
+
+    // 1. All 11 Qurban programmes (including Unicode em-dash variants from Ethertronix DB)
+    const em = '\u2014';
+    const qurbanCases: Array<[string, string, number]> = [
+      [`Australia to Singapore ${em} Lamb`, 'prog-au-sg-lamb', 345],
+      [`Australia to Singapore ${em} Sheep`, 'prog-au-sg-sheep', 330],
+      [`Australia to Singapore ${em} Cattle (1/7)`, 'prog-au-sg-cattle', 330],
+      [`Australia to Palestine ${em} Lamb`, 'prog-au-ps-lamb', 355],
+      [`Australia to Palestine ${em} Sheep`, 'prog-au-ps-sheep', 335],
+      [`Australia to Palestine ${em} Cattle (1/7)`, 'prog-au-ps-cattle', 330],
+      [`Yemen/Tarim ${em} Goat (M)`, 'prog-ye-goat-m', 265],
+      [`Yemen/Tarim ${em} Goat (L)`, 'prog-ye-goat-l', 300],
+      [`Indonesia ${em} Goat (XL)`, 'prog-id-goat-xl', 290],
+      [`Uganda ${em} Sheep`, 'prog-ug-sheep', 165],
+      [`Uganda ${em} Goat`, 'prog-ug-goat', 165],
+    ];
+    for (const [name, expectedId, expectedPrice] of qurbanCases) {
+      const m = resolveWebsiteProgramme(name);
+      expect(m).not.toBeNull();
+      expect(m?.programme_id).toBe(expectedId);
+      expect(m?.service_type).toBe('qurban');
+      expect(m?.unit_price_sgd).toBe(expectedPrice);
+    }
+
+    // 2. All 5 Aqiqah programmes from Ethertronix DB
+    const aqiqahCases: Array<[string, string, string]> = [
+      [`Aqiqah Sheep ${em} Australia to Palestine`, 'prog-au-ps-sheep', 'Palestine'],
+      [`Aqiqah Goat ${em} Yemen`, 'prog-ye-goat-m', 'Yemen'],
+      [`Aqiqah Goat ${em} Africa`, 'prog-ug-goat', 'Uganda'],
+      [`Aqiqah Goat ${em} Indonesia`, 'prog-id-goat-xl', 'Indonesia'],
+      [`Aqiqah Sheep ${em} Australia to Singapore`, 'prog-au-sg-sheep', 'Australia'],
+    ];
+    for (const [name, expectedId, expectedCountry] of aqiqahCases) {
+      const m = resolveWebsiteProgramme(name);
+      expect(m).not.toBeNull();
+      expect(m?.programme_id).toBe(expectedId);
+      expect(m?.country).toBe(expectedCountry);
+      expect(m?.service_type).toBe('aqiqah');
+    }
+
+    // 3. Permanent UUID mapping support
+    const uuidMapped = resolveWebsiteProgramme('Unknown Label', {
+      programmeUuid: '11111111-2222-3333-4444-555555555555',
+      uuidMap: { '11111111-2222-3333-4444-555555555555': 'prog-au-ps-lamb' },
+    });
+    expect(uuidMapped?.programme_id).toBe('prog-au-ps-lamb');
+    expect(uuidMapped?.programme_name).toBe('Australia to Palestine - Lamb');
+
+    // 4. HMAC-SHA256 webhook signature computation & constant-time verification
+    const rawBody = JSON.stringify({ order_ref: 'ORD-WEB-1001', total_amount: 345 });
+    const sig1 = await computeWebsiteWebhookSignature(rawBody, 'super-secret-key', '1797000000');
+    const sig2 = await computeWebsiteWebhookSignature(rawBody, 'super-secret-key', '1797000000');
+    const badSig = await computeWebsiteWebhookSignature(rawBody, 'wrong-secret', '1797000000');
+    expect(sig1.startsWith('sha256=')).toBe(true);
+    expect(constantTimeEqual(sig1, sig2)).toBe(true);
+    expect(constantTimeEqual(sig1, badSig)).toBe(false);
+  });
 });
