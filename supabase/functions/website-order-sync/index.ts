@@ -19,7 +19,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers':
-    'authorization, x-client-info, apikey, content-type, x-aig-webhook-secret, x-aig-signature, x-aig-timestamp',
+    'authorization, x-client-info, apikey, content-type, x-aig-webhook-secret, x-aig-signature, x-aig-timestamp, x-aig-dry-run',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -29,12 +29,14 @@ interface WebsiteQurbanEntry {
 }
 
 interface WebsiteOrderPayload {
+  event?: 'order.verified' | 'order.cancelled' | 'order.refunded' | 'order.updated';
+  dry_run?: boolean;
   order_ref: string;
   source_order_id?: string;
-  full_name: string;
-  email: string;
-  contact_number: string;
-  programme: string;
+  full_name?: string;
+  email?: string;
+  contact_number?: string;
+  programme?: string;
   programme_uuid?: string | null;
   programme_country?: string | null;
   service_type?: 'qurban' | 'aqiqah' | 'nazar' | null;
@@ -44,10 +46,12 @@ interface WebsiteOrderPayload {
   payment_verified_at?: string | null;
   delivery_portion?: 'full' | 'one_third' | 'two_thirds' | 'nil' | null;
   delivery_address?: string | null;
+  delivery_fee?: number | null;
   quantity?: number;
-  total_amount: number;
+  total_amount?: number;
   currency?: string;
   notes?: string | null;
+  reason?: string | null;
   qurban_entries?: WebsiteQurbanEntry[];
 }
 
@@ -115,17 +119,38 @@ const CATALOG: Array<{ aliases: string[]; mapped: MappedProgramme }> = [
   { aliases: ['aqiqah sheep - australia to singapore', 'aqiqah-au-sg-sheep'], mapped: { programme_id: 'prog-au-sg-sheep', programme_name: 'Australia to Singapore - Sheep', country: 'Australia', animal_type: 'sheep', service_type: 'aqiqah', unit_price_sgd: 330, is_breeding: false } },
 ];
 
+const DEFAULT_UUID_MAP: Record<string, string> = {
+  // Qurban Programmes (11 from alihsangroupsg.com production DB)
+  '86e0cc2a-27f3-458a-b1e7-2f22d4f310ea': 'prog-au-sg-lamb',
+  'c1ed8902-08df-4a75-b69f-4e6ddfd40857': 'prog-au-sg-sheep',
+  '577e4685-a69c-4591-bd41-67e648c05cd9': 'prog-au-sg-cattle',
+  '6eca71cb-5f80-48eb-b023-fc1cef1c63d7': 'prog-au-ps-lamb',
+  '248969e3-e91a-47ad-a881-c653e6fd4967': 'prog-au-ps-sheep',
+  '7c298a85-f3d0-45b8-af48-7f5eea62ed6a': 'prog-au-ps-cattle',
+  'bf93c3ca-ed50-41fe-9f11-c023ab830672': 'prog-ye-goat-m',
+  'e31fb0a3-0bef-4f6e-b334-8c9ca1ffd916': 'prog-ye-goat-l',
+  '5ebeb986-a134-4f31-b665-8df4a1ddc494': 'prog-id-goat-xl',
+  '383c1524-fe35-4e3b-a98e-2139a7e296d5': 'prog-ug-sheep',
+  'd19bf445-f8c1-4a18-91e1-22e5d4a85be8': 'prog-ug-goat',
+  // Aqiqah Programmes (5 from alihsangroupsg.com production DB)
+  'ee8444b4-47c7-4ab3-9107-eca6b0e09ff9': 'aqiqah-au-sg-sheep',
+  '1cf3168b-dd85-4ff7-8bd7-706db3be4d12': 'aqiqah-au-ps-sheep',
+  '52884e5e-711b-424e-b5e0-a68965a0aa0b': 'aqiqah-ye-goat',
+  '00864c2a-14e4-4b7b-be91-64669cf76142': 'aqiqah-ug-goat',
+  '049edb70-3b4f-492b-ba7f-052256fb8830': 'aqiqah-id-goat',
+};
+
 function resolveProgramme(
   rawName: string,
   uuid?: string | null,
   explicitServiceType?: 'qurban' | 'aqiqah' | 'nazar' | null,
 ): MappedProgramme | null {
-  let uuidMap: Record<string, string> = {};
+  let uuidMap: Record<string, string> = { ...DEFAULT_UUID_MAP };
   try {
     const rawMap = Deno.env.get('WEBSITE_PROGRAMME_UUID_MAP');
-    if (rawMap) uuidMap = JSON.parse(rawMap);
+    if (rawMap) uuidMap = { ...uuidMap, ...JSON.parse(rawMap) };
   } catch {
-    uuidMap = {};
+    // keep DEFAULT_UUID_MAP
   }
   const mappedCode = uuid ? uuidMap[uuid.trim().toLowerCase()] : undefined;
   const candidates = [mappedCode, rawName].filter(Boolean) as string[];
@@ -228,17 +253,115 @@ serve(async req => {
     return jsonResp({ ok: false, error: 'Invalid JSON payload' }, 400);
   }
 
+  const eventType = body.event ?? 'order.verified';
+  const isDryRun = Boolean(body.dry_run) || (req.headers.get('x-aig-dry-run') ?? '').trim().toLowerCase() === 'true';
   const orderRef = (body.order_ref ?? '').trim().toUpperCase();
   const fullName = (body.full_name ?? '').trim();
   const email = (body.email ?? '').trim().toLowerCase();
   const contactNumber = (body.contact_number ?? '').trim();
   const rawProgramme = (body.programme ?? '').trim();
 
-  if (!orderRef || !fullName || !email || !contactNumber || !rawProgramme) {
+  if (!orderRef) {
+    return jsonResp({ ok: false, error: 'Missing required field: order_ref' }, 400);
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  if (!supabaseUrl || !serviceKey) {
+    return jsonResp({ ok: false, error: 'Supabase environment not configured' }, 500);
+  }
+  const admin = createClient(supabaseUrl, serviceKey);
+
+  // Handle post-sync lifecycle events: cancellation, refund, or contact/address amendment
+  if (eventType === 'order.cancelled' || eventType === 'order.refunded' || eventType === 'order.updated') {
+    const { data: targetOrder } = await admin
+      .from('aigms_orders')
+      .select('id, order_ref, status')
+      .eq('order_ref', orderRef)
+      .maybeSingle();
+
+    if (!targetOrder) {
+      return jsonResp({ ok: false, error: `Order ${orderRef} not found in AIGSuite` }, 404);
+    }
+
+    if (isDryRun) {
+      return jsonResp({
+        ok: true,
+        dry_run: true,
+        event: eventType,
+        order_ref: orderRef,
+        current_status: targetOrder.status,
+      });
+    }
+
+    const now = new Date().toISOString();
+    if (eventType === 'order.cancelled' || eventType === 'order.refunded') {
+      const targetStatus = eventType === 'order.refunded' ? 'refunded' : 'cancelled';
+      const postSlaughter = ['qurban_complete', 'processing', 'shipped', 'arrived', 'delivery_scheduled', 'out_for_delivery', 'delivered', 'certificate_generated', 'completed'].includes(targetOrder.status);
+      if (postSlaughter) {
+        await admin.from('aigms_exceptions').insert({
+          id: crypto.randomUUID(),
+          severity: 'high',
+          status: 'open',
+          category: 'Order',
+          title: `Website ${targetStatus} request after fulfilment for ${orderRef}`,
+          description: `Website sent ${eventType} for ${orderRef} while status is "${targetOrder.status}". ${body.reason ? `Reason: ${body.reason}` : 'Manual admin review required.'}`,
+          related_entity: 'order',
+          related_entity_id: orderRef,
+          created_at: now,
+        });
+        return jsonResp({
+          ok: true,
+          event: eventType,
+          order_ref: orderRef,
+          status: targetOrder.status,
+          flagged_for_admin_review: true,
+        });
+      }
+
+      await admin.from('aigms_orders').update({ status: targetStatus }).eq('id', targetOrder.id);
+      await admin.from('aigms_payments').update({ status: targetStatus }).eq('order_ref', orderRef);
+      await admin.from('aigms_animals').update({ status: 'available', order_ref: null }).eq('order_ref', orderRef);
+      await admin.from('aigms_audit_logs').insert({
+        id: crypto.randomUUID(),
+        actor_email: 'webhook@alihsangroupsg.com',
+        actor_role: 'operations_admin',
+        action: `order.${targetStatus}`,
+        entity: 'order',
+        entity_id: orderRef,
+        description: `Order ${orderRef} marked ${targetStatus} via website webhook.${body.reason ? ` Reason: ${body.reason}` : ''}`,
+        created_at: now,
+      });
+      return jsonResp({ ok: true, event: eventType, order_ref: orderRef, status: targetStatus });
+    }
+
+    // eventType === 'order.updated'
+    const patch: Record<string, unknown> = {};
+    if (body.delivery_address !== undefined) patch.delivery_address = body.delivery_address?.trim() || null;
+    if (body.contact_number?.trim()) patch.contact_number = body.contact_number.trim();
+    if (body.email?.trim()) patch.email = body.email.trim().toLowerCase();
+    if (body.notes !== undefined) patch.notes = body.notes?.trim() || null;
+    if (Object.keys(patch).length > 0) {
+      await admin.from('aigms_orders').update(patch).eq('id', targetOrder.id);
+      await admin.from('aigms_audit_logs').insert({
+        id: crypto.randomUUID(),
+        actor_email: 'webhook@alihsangroupsg.com',
+        actor_role: 'operations_admin',
+        action: 'order.updated_from_website',
+        entity: 'order',
+        entity_id: orderRef,
+        description: `Order ${orderRef} amended via website webhook (${Object.keys(patch).join(', ')}).`,
+        created_at: now,
+      });
+    }
+    return jsonResp({ ok: true, event: eventType, order_ref: orderRef, updated_fields: Object.keys(patch) });
+  }
+
+  if (!fullName || !email || !contactNumber || (!rawProgramme && !body.programme_uuid)) {
     return jsonResp(
       {
         ok: false,
-        error: 'Missing required fields: order_ref, full_name, email, contact_number, programme',
+        error: 'Missing required fields: order_ref, full_name, email, contact_number, programme (or programme_uuid)',
       },
       400,
     );
@@ -284,13 +407,26 @@ serve(async req => {
     );
   }
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-  if (!supabaseUrl || !serviceKey) {
-    return jsonResp({ ok: false, error: 'Supabase environment not configured' }, 500);
+  // Dry-run mode: validates auth, signature, payload, UUID mapping, and address rules with ZERO database writes
+  if (isDryRun) {
+    const previewAnimalCodes = rawEntries.map((_, idx) => animalCodeForOrder(orderRef, idx));
+    return jsonResp(
+      {
+        ok: true,
+        dry_run: true,
+        validated: true,
+        order_ref: orderRef,
+        mapped_programme: canonicalProgramme,
+        mapped_programme_id: canonicalProgId,
+        service_type: canonicalServiceType,
+        country: canonicalCountry,
+        quantity,
+        needs_sg_delivery_address: needsSgAddress,
+        preview_animal_codes: previewAnimalCodes,
+      },
+      200,
+    );
   }
-
-  const admin = createClient(supabaseUrl, serviceKey);
 
   // Idempotency check by order_ref
   const { data: existingOrder } = await admin
@@ -387,6 +523,7 @@ serve(async req => {
 
   const extraNote = [
     body.notes?.trim(),
+    body.delivery_fee ? `Delivery Fee: ${body.currency ?? 'SGD'} ${body.delivery_fee}` : null,
     body.source_order_id ? `Website ID: ${body.source_order_id}` : null,
     body.programme_uuid ? `Website Programme UUID: ${body.programme_uuid}` : null,
   ]

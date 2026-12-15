@@ -3093,13 +3093,33 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
       expect(m?.service_type).toBe('aqiqah');
     }
 
-    // 3. Permanent UUID mapping support
-    const uuidMapped = resolveWebsiteProgramme('Unknown Label', {
-      programmeUuid: '11111111-2222-3333-4444-555555555555',
-      uuidMap: { '11111111-2222-3333-4444-555555555555': 'prog-au-ps-lamb' },
-    });
-    expect(uuidMapped?.programme_id).toBe('prog-au-ps-lamb');
-    expect(uuidMapped?.programme_name).toBe('Australia to Palestine - Lamb');
+    // 3. All 16 permanent production UUIDs from Ethertronix resolve accurately even if programme name changes
+    const { DEFAULT_WEBSITE_PROGRAMME_UUID_MAP } = await import('@/lib/websiteSyncMapper');
+    expect(Object.keys(DEFAULT_WEBSITE_PROGRAMME_UUID_MAP)).toHaveLength(16);
+    const uuidCases: Array<[string, string, 'qurban' | 'aqiqah']> = [
+      ['86e0cc2a-27f3-458a-b1e7-2f22d4f310ea', 'prog-au-sg-lamb', 'qurban'],
+      ['c1ed8902-08df-4a75-b69f-4e6ddfd40857', 'prog-au-sg-sheep', 'qurban'],
+      ['577e4685-a69c-4591-bd41-67e648c05cd9', 'prog-au-sg-cattle', 'qurban'],
+      ['6eca71cb-5f80-48eb-b023-fc1cef1c63d7', 'prog-au-ps-lamb', 'qurban'],
+      ['248969e3-e91a-47ad-a881-c653e6fd4967', 'prog-au-ps-sheep', 'qurban'],
+      ['7c298a85-f3d0-45b8-af48-7f5eea62ed6a', 'prog-au-ps-cattle', 'qurban'],
+      ['bf93c3ca-ed50-41fe-9f11-c023ab830672', 'prog-ye-goat-m', 'qurban'],
+      ['e31fb0a3-0bef-4f6e-b334-8c9ca1ffd916', 'prog-ye-goat-l', 'qurban'],
+      ['5ebeb986-a134-4f31-b665-8df4a1ddc494', 'prog-id-goat-xl', 'qurban'],
+      ['383c1524-fe35-4e3b-a98e-2139a7e296d5', 'prog-ug-sheep', 'qurban'],
+      ['d19bf445-f8c1-4a18-91e1-22e5d4a85be8', 'prog-ug-goat', 'qurban'],
+      ['ee8444b4-47c7-4ab3-9107-eca6b0e09ff9', 'prog-au-sg-sheep', 'aqiqah'],
+      ['1cf3168b-dd85-4ff7-8bd7-706db3be4d12', 'prog-au-ps-sheep', 'aqiqah'],
+      ['52884e5e-711b-424e-b5e0-a68965a0aa0b', 'prog-ye-goat-m', 'aqiqah'],
+      ['00864c2a-14e4-4b7b-be91-64669cf76142', 'prog-ug-goat', 'aqiqah'],
+      ['049edb70-3b4f-492b-ba7f-052256fb8830', 'prog-id-goat-xl', 'aqiqah'],
+    ];
+    for (const [uuid, expectedId, expectedService] of uuidCases) {
+      const resolved = resolveWebsiteProgramme('Renamed Label', { programmeUuid: uuid });
+      expect(resolved).not.toBeNull();
+      expect(resolved?.programme_id).toBe(expectedId);
+      expect(resolved?.service_type).toBe(expectedService);
+    }
 
     // 4. HMAC-SHA256 webhook signature computation & constant-time verification
     const rawBody = JSON.stringify({ order_ref: 'ORD-WEB-1001', total_amount: 345 });
