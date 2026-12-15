@@ -269,6 +269,7 @@ export const DEFAULT_WEBSITE_PROGRAMME_UUID_MAP: Readonly<Record<string, string>
   'bf93c3ca-ed50-41fe-9f11-c023ab830672': 'prog-ye-goat-m',
   'e31fb0a3-0bef-4f6e-b334-8c9ca1ffd916': 'prog-ye-goat-l',
   '5ebeb986-a134-4f31-b665-8df4a1ddc494': 'prog-id-goat-xl',
+  '8faa6720-53a8-43ca-ab70-be24bb5c65d5': 'prog-id-breeding',
   '383c1524-fe35-4e3b-a98e-2139a7e296d5': 'prog-ug-sheep',
   'd19bf445-f8c1-4a18-91e1-22e5d4a85be8': 'prog-ug-goat',
   // Aqiqah Programmes (5 from alihsangroupsg.com production DB)

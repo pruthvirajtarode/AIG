@@ -3093,9 +3093,9 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
       expect(m?.service_type).toBe('aqiqah');
     }
 
-    // 3. All 16 permanent production UUIDs from Ethertronix resolve accurately even if programme name changes
+    // 3. All 17 permanent production UUIDs from Ethertronix (including Indonesia Breeding) resolve accurately even if programme name changes
     const { DEFAULT_WEBSITE_PROGRAMME_UUID_MAP } = await import('@/lib/websiteSyncMapper');
-    expect(Object.keys(DEFAULT_WEBSITE_PROGRAMME_UUID_MAP)).toHaveLength(16);
+    expect(Object.keys(DEFAULT_WEBSITE_PROGRAMME_UUID_MAP)).toHaveLength(17);
     const uuidCases: Array<[string, string, 'qurban' | 'aqiqah']> = [
       ['86e0cc2a-27f3-458a-b1e7-2f22d4f310ea', 'prog-au-sg-lamb', 'qurban'],
       ['c1ed8902-08df-4a75-b69f-4e6ddfd40857', 'prog-au-sg-sheep', 'qurban'],
@@ -3106,6 +3106,7 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
       ['bf93c3ca-ed50-41fe-9f11-c023ab830672', 'prog-ye-goat-m', 'qurban'],
       ['e31fb0a3-0bef-4f6e-b334-8c9ca1ffd916', 'prog-ye-goat-l', 'qurban'],
       ['5ebeb986-a134-4f31-b665-8df4a1ddc494', 'prog-id-goat-xl', 'qurban'],
+      ['8faa6720-53a8-43ca-ab70-be24bb5c65d5', 'prog-id-breeding', 'qurban'],
       ['383c1524-fe35-4e3b-a98e-2139a7e296d5', 'prog-ug-sheep', 'qurban'],
       ['d19bf445-f8c1-4a18-91e1-22e5d4a85be8', 'prog-ug-goat', 'qurban'],
       ['ee8444b4-47c7-4ab3-9107-eca6b0e09ff9', 'prog-au-sg-sheep', 'aqiqah'],

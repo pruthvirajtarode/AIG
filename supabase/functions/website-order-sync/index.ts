@@ -28,8 +28,16 @@ interface WebsiteQurbanEntry {
   delivery_portion?: 'full' | 'one_third' | 'two_thirds' | 'nil' | null;
 }
 
+interface WebsiteInstallmentScheduleItem {
+  installmentNumber: number;
+  amount: number;
+  currency: string;
+  dueDate: string;
+  status: 'pending' | 'verified';
+}
+
 interface WebsiteOrderPayload {
-  event?: 'order.verified' | 'order.cancelled' | 'order.refunded' | 'order.updated';
+  event?: 'order.verified' | 'order.cancelled' | 'order.refunded' | 'order.updated' | 'payment.installment_verified';
   dry_run?: boolean;
   order_ref: string;
   source_order_id?: string;
@@ -44,6 +52,10 @@ interface WebsiteOrderPayload {
   payment_status?: 'pending' | 'verified';
   payment_reference?: string | null;
   payment_verified_at?: string | null;
+  installment_count?: number | null;
+  installments_paid?: number | null;
+  installment_amount?: number | null;
+  installment_schedule?: WebsiteInstallmentScheduleItem[] | null;
   delivery_portion?: 'full' | 'one_third' | 'two_thirds' | 'nil' | null;
   delivery_address?: string | null;
   delivery_fee?: number | null;
@@ -130,6 +142,7 @@ const DEFAULT_UUID_MAP: Record<string, string> = {
   'bf93c3ca-ed50-41fe-9f11-c023ab830672': 'prog-ye-goat-m',
   'e31fb0a3-0bef-4f6e-b334-8c9ca1ffd916': 'prog-ye-goat-l',
   '5ebeb986-a134-4f31-b665-8df4a1ddc494': 'prog-id-goat-xl',
+  '8faa6720-53a8-43ca-ab70-be24bb5c65d5': 'prog-id-breeding',
   '383c1524-fe35-4e3b-a98e-2139a7e296d5': 'prog-ug-sheep',
   'd19bf445-f8c1-4a18-91e1-22e5d4a85be8': 'prog-ug-goat',
   // Aqiqah Programmes (5 from alihsangroupsg.com production DB)
@@ -271,6 +284,110 @@ serve(async req => {
     return jsonResp({ ok: false, error: 'Supabase environment not configured' }, 500);
   }
   const admin = createClient(supabaseUrl, serviceKey);
+
+  // Handle subsequent instalment payment verification
+  if (eventType === 'payment.installment_verified') {
+    const { data: targetOrder } = await admin
+      .from('aigms_orders')
+      .select('id, order_ref, status, total_amount, currency, installment_count, installments_paid, installment_schedule')
+      .eq('order_ref', orderRef)
+      .maybeSingle();
+
+    if (!targetOrder) {
+      return jsonResp({ ok: false, error: `Order ${orderRef} not found in AIGSuite` }, 404);
+    }
+
+    const totalCount = Math.max(1, Number(body.installment_count ?? targetOrder.installment_count ?? 2));
+    const prevPaid = Number(targetOrder.installments_paid ?? 0);
+    const nextPaid = Math.min(totalCount, Math.max(prevPaid, Number(body.installments_paid ?? prevPaid + 1)));
+    const allPaid = nextPaid >= totalCount;
+    const now = new Date().toISOString();
+
+    const baseSchedule: WebsiteInstallmentScheduleItem[] =
+      Array.isArray(body.installment_schedule) && body.installment_schedule.length > 0
+        ? body.installment_schedule
+        : Array.isArray(targetOrder.installment_schedule) && targetOrder.installment_schedule.length > 0
+          ? (targetOrder.installment_schedule as WebsiteInstallmentScheduleItem[])
+          : Array.from({ length: totalCount }, (_, i) => {
+              const due = new Date();
+              due.setMonth(due.getMonth() + i);
+              return {
+                installmentNumber: i + 1,
+                amount: Number((Number(targetOrder.total_amount ?? 0) / totalCount).toFixed(2)),
+                currency: targetOrder.currency ?? 'SGD',
+                dueDate: due.toISOString().split('T')[0],
+                status: 'pending' as const,
+              };
+            });
+
+    const nextSchedule = baseSchedule.map((item, idx) => ({
+      ...item,
+      status: idx < nextPaid ? ('verified' as const) : ('pending' as const),
+    }));
+
+    if (isDryRun) {
+      return jsonResp({
+        ok: true,
+        dry_run: true,
+        event: eventType,
+        order_ref: orderRef,
+        installments_paid: nextPaid,
+        installment_count: totalCount,
+        fully_paid: allPaid,
+      });
+    }
+
+    const nextOrderStatus = allPaid ? 'animal_allocated' : targetOrder.status;
+    await admin
+      .from('aigms_orders')
+      .update({
+        installment_count: totalCount,
+        installments_paid: nextPaid,
+        installment_schedule: nextSchedule,
+        status: nextOrderStatus,
+      })
+      .eq('id', targetOrder.id);
+
+    await admin
+      .from('aigms_payments')
+      .update({
+        installment_count: totalCount,
+        installments_paid: nextPaid,
+        installment_schedule: nextSchedule,
+        status: allPaid ? 'verified' : 'under_review',
+        verified_at: allPaid ? (body.payment_verified_at || now) : null,
+      })
+      .eq('order_ref', orderRef);
+
+    if (allPaid) {
+      await admin
+        .from('aigms_animals')
+        .update({ status: 'allocated' })
+        .eq('order_ref', orderRef)
+        .eq('status', 'reserved');
+    }
+
+    await admin.from('aigms_audit_logs').insert({
+      id: crypto.randomUUID(),
+      actor_email: 'webhook@alihsangroupsg.com',
+      actor_role: 'operations_admin',
+      action: 'payment.installment_verified',
+      entity: 'order',
+      entity_id: orderRef,
+      description: `Instalment ${nextPaid}/${totalCount} verified for ${orderRef} via website webhook.${allPaid ? ' Payment complete; animal allocated.' : ''}`,
+      created_at: now,
+    });
+
+    return jsonResp({
+      ok: true,
+      event: eventType,
+      order_ref: orderRef,
+      installments_paid: nextPaid,
+      installment_count: totalCount,
+      fully_paid: allPaid,
+      status: nextOrderStatus,
+    });
+  }
 
   // Handle post-sync lifecycle events: cancellation, refund, or contact/address amendment
   if (eventType === 'order.cancelled' || eventType === 'order.refunded' || eventType === 'order.updated') {
@@ -516,10 +633,32 @@ serve(async req => {
   }
 
   // Triggered on admin payment confirmation -> defaults to 'verified' / 'animal_allocated'
-  const isVerified = (body.payment_status ?? 'verified') === 'verified';
-  const orderStatus = isVerified ? 'animal_allocated' : 'pending_payment';
+  const isInstallment = body.payment_method === 'installment' || Number(body.installment_count ?? 0) > 1;
+  const installmentCount = isInstallment ? Math.max(2, Math.min(3, Number(body.installment_count ?? 2))) : null;
+  const installmentsPaid = isInstallment
+    ? Math.max(1, Math.min(installmentCount!, Number(body.installments_paid ?? 1)))
+    : null;
+  const isFullyPaid = !isInstallment || (installmentsPaid !== null && installmentCount !== null && installmentsPaid >= installmentCount);
+  const isVerified = (body.payment_status ?? 'verified') === 'verified' && isFullyPaid;
+  const orderStatus = isVerified ? 'animal_allocated' : (isInstallment ? 'payment_under_review' : 'pending_payment');
   const orderId = crypto.randomUUID();
   const totalAmount = Number(body.total_amount ?? (mapped ? mapped.unit_price_sgd * quantity : 0));
+
+  const installmentSchedule: WebsiteInstallmentScheduleItem[] | null = isInstallment && installmentCount
+    ? (Array.isArray(body.installment_schedule) && body.installment_schedule.length > 0
+        ? body.installment_schedule
+        : Array.from({ length: installmentCount }, (_, idx) => {
+            const due = new Date();
+            due.setMonth(due.getMonth() + idx);
+            return {
+              installmentNumber: idx + 1,
+              amount: Number((totalAmount / installmentCount).toFixed(2)),
+              currency: body.currency ?? 'SGD',
+              dueDate: due.toISOString().split('T')[0],
+              status: idx < (installmentsPaid ?? 0) ? ('verified' as const) : ('pending' as const),
+            };
+          }))
+    : null;
 
   const extraNote = [
     body.notes?.trim(),
@@ -541,10 +680,14 @@ serve(async req => {
     programme_id: canonicalProgId,
     programme_country: canonicalCountry,
     service_type: canonicalServiceType,
-    payment_method: body.payment_method ?? 'paynow',
+    payment_method: isInstallment ? 'installment' : (body.payment_method ?? 'paynow'),
+    installment_count: installmentCount,
+    installments_paid: installmentsPaid,
+    installment_schedule: installmentSchedule ?? [],
     delivery_portion: normalizedPortions[0] ?? null,
     delivery_address: needsSgAddress ? (body.delivery_address?.trim() || null) : null,
     quantity,
+    number_of_qurbans: quantity,
     total_amount: totalAmount,
     currency: body.currency ?? 'SGD',
     status: orderStatus,
@@ -565,11 +708,16 @@ serve(async req => {
     participant: fullName,
     amount: totalAmount,
     currency: body.currency ?? 'SGD',
-    method: body.payment_method ?? 'paynow',
-    status: isVerified ? 'verified' : 'pending',
+    method: isInstallment ? 'installment' : (body.payment_method ?? 'paynow'),
+    status: isVerified ? 'verified' : (isInstallment ? 'under_review' : 'pending'),
+    installment_count: installmentCount,
+    installments_paid: installmentsPaid,
+    installment_schedule: installmentSchedule ?? [],
     submitted_at: now,
     verified_at: isVerified ? (body.payment_verified_at || now) : null,
-    notes: 'Synced from alihsangroupsg.com',
+    notes: isInstallment
+      ? `Synced from alihsangroupsg.com (Instalment ${installmentsPaid}/${installmentCount})`
+      : 'Synced from alihsangroupsg.com',
     created_at: now,
   });
 
