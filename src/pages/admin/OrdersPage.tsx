@@ -2366,11 +2366,11 @@ export function OrdersPage() {
                 <th>Order Ref</th>
                 <th>Participant</th>
                 <th>Programme</th>
-                <th>Service</th>
-                <th>Qurbans</th>
+                <th style={{ textAlign: 'center' }}>Service</th>
+                <th style={{ textAlign: 'center' }}>Qurbans</th>
                 <th>Payment</th>
                 <th>Total</th>
-                <th>Order Status</th>
+                <th style={{ textAlign: 'center' }}>Order Status</th>
                 <th>Created</th>
                 <th></th>
               </tr>
@@ -2417,7 +2417,7 @@ export function OrdersPage() {
                           </div>
                         )}
                       </td>
-                      <td>
+                      <td style={{ textAlign: 'center' }}>
                         <span className="badge badge-teal" style={{ fontSize: '0.68rem' }}>
                           {formatServiceType(o.service_type ?? 'qurban')}
                         </span>
@@ -2439,9 +2439,9 @@ export function OrdersPage() {
                           {payStatus.text}
                         </span>
                       </td>
-                      <td style={{ fontWeight: 600 }}>{formatCurrency(o.total_amount, o.currency)}</td>
-                      <td><StatusBadge status={o.status} size="sm" /></td>
-                      <td style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>{formatDate(o.created_at)}</td>
+                      <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{formatCurrency(o.total_amount, o.currency)}</td>
+                      <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}><StatusBadge status={o.status} size="sm" /></td>
+                      <td style={{ color: 'var(--text-muted)', fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{formatDate(o.created_at)}</td>
                       <td>
                         <button
                           className="btn btn-ghost btn-sm"
