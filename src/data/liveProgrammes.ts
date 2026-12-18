@@ -5,7 +5,7 @@ import type { AppProgramme } from '@/contexts/AppDataContext';
  * Sections: Australia to Singapore, Australia to Palestine, Yemen/Tarim, Indonesia (Goat XL + Breeding Programme), Uganda.
  * Bump LIVE_PROGRAMMES_VERSION whenever this list changes so existing browsers re-sync.
  */
-export const LIVE_PROGRAMMES_VERSION = 'qurban-1447h-v2';
+export const LIVE_PROGRAMMES_VERSION = 'qurban-1447h-v3';
 
 const QURBAN_DATE = '2026-05-27';
 
@@ -44,4 +44,10 @@ export const LIVE_PROGRAMMES: AppProgramme[] = [
   // Uganda (approx weight only)
   seed({ id: 'prog-ug-sheep',      name: 'Uganda - Sheep',                        country: 'Uganda',    animal_type: 'sheep', price_per_share: 165, distribution_method: 'local_distribution', approx_weight_label: 'Approx. 25-30 kg' }),
   seed({ id: 'prog-ug-goat',       name: 'Uganda - Goat',                         country: 'Uganda',    animal_type: 'goat',  price_per_share: 165, distribution_method: 'local_distribution', approx_weight_label: 'Approx. 22-28 kg' }),
+  // Aqiqah Programmes (aligned with alihsangroupsg.com)
+  seed({ id: 'prog-aqiqah-au-ps-sheep', name: 'Aqiqah Sheep - Australia to Palestine', country: 'Palestine', animal_type: 'sheep', price_per_share: 335, distribution_method: 'local_distribution', approx_weight_label: 'Approx. 25-30 kg' }),
+  seed({ id: 'prog-aqiqah-ye-goat',     name: 'Aqiqah Goat - Yemen',                   country: 'Yemen',     animal_type: 'goat',  price_per_share: 265, distribution_method: 'local_distribution', approx_weight_label: 'Approx. 20-25 kg' }),
+  seed({ id: 'prog-aqiqah-ug-goat',     name: 'Aqiqah Goat - Africa',                  country: 'Uganda',    animal_type: 'goat',  price_per_share: 165, distribution_method: 'local_distribution', approx_weight_label: 'Approx. 22-28 kg' }),
+  seed({ id: 'prog-aqiqah-id-goat',     name: 'Aqiqah Goat - Indonesia',               country: 'Indonesia', animal_type: 'goat',  price_per_share: 200, distribution_method: 'local_distribution', approx_weight_label: 'Approx. 25-30 kg' }),
+  seed({ id: 'prog-aqiqah-au-sg-sheep', name: 'Aqiqah Sheep - Australia to Singapore', country: 'Australia', animal_type: 'sheep', price_per_share: 330, distribution_method: 'direct_delivery',    approx_weight_label: 'Approx. 25-30 kg', is_active: false }),
 ];

@@ -190,12 +190,12 @@ export const WEBSITE_PROGRAMME_CATALOG: ReadonlyArray<{
     },
   },
 
-  // ── Aqiqah Programmes (5 from alihsangroupsg.com) ──
+  // ── Aqiqah Programmes (5 dedicated programmes from alihsangroupsg.com) ──
   {
-    aliases: ['aqiqah sheep - australia to palestine', 'aqiqah-au-ps-sheep'],
+    aliases: ['aqiqah sheep - australia to palestine', 'aqiqah-au-ps-sheep', 'prog-aqiqah-au-ps-sheep'],
     mapped: {
-      programme_id: 'prog-au-ps-sheep',
-      programme_name: 'Australia to Palestine - Sheep',
+      programme_id: 'prog-aqiqah-au-ps-sheep',
+      programme_name: 'Aqiqah Sheep - Australia to Palestine',
       country: 'Palestine',
       animal_type: 'sheep',
       service_type: 'aqiqah',
@@ -205,10 +205,10 @@ export const WEBSITE_PROGRAMME_CATALOG: ReadonlyArray<{
     },
   },
   {
-    aliases: ['aqiqah goat - yemen', 'aqiqah goat - yemen/tarim', 'aqiqah-ye-goat'],
+    aliases: ['aqiqah goat - yemen', 'aqiqah goat - yemen/tarim', 'aqiqah-ye-goat', 'prog-aqiqah-ye-goat'],
     mapped: {
-      programme_id: 'prog-ye-goat-m',
-      programme_name: 'Yemen/Tarim - Goat (M)',
+      programme_id: 'prog-aqiqah-ye-goat',
+      programme_name: 'Aqiqah Goat - Yemen',
       country: 'Yemen',
       animal_type: 'goat',
       service_type: 'aqiqah',
@@ -218,10 +218,10 @@ export const WEBSITE_PROGRAMME_CATALOG: ReadonlyArray<{
     },
   },
   {
-    aliases: ['aqiqah goat - africa', 'aqiqah goat - uganda', 'aqiqah-ug-goat'],
+    aliases: ['aqiqah goat - africa', 'aqiqah goat - uganda', 'aqiqah-ug-goat', 'prog-aqiqah-ug-goat'],
     mapped: {
-      programme_id: 'prog-ug-goat',
-      programme_name: 'Uganda - Goat',
+      programme_id: 'prog-aqiqah-ug-goat',
+      programme_name: 'Aqiqah Goat - Africa',
       country: 'Uganda',
       animal_type: 'goat',
       service_type: 'aqiqah',
@@ -231,10 +231,10 @@ export const WEBSITE_PROGRAMME_CATALOG: ReadonlyArray<{
     },
   },
   {
-    aliases: ['aqiqah goat - indonesia', 'aqiqah-id-goat'],
+    aliases: ['aqiqah goat - indonesia', 'aqiqah-id-goat', 'prog-aqiqah-id-goat'],
     mapped: {
-      programme_id: 'prog-id-goat-xl',
-      programme_name: 'Indonesia - Goat (XL)',
+      programme_id: 'prog-aqiqah-id-goat',
+      programme_name: 'Aqiqah Goat - Indonesia',
       country: 'Indonesia',
       animal_type: 'goat',
       service_type: 'aqiqah',
@@ -244,10 +244,10 @@ export const WEBSITE_PROGRAMME_CATALOG: ReadonlyArray<{
     },
   },
   {
-    aliases: ['aqiqah sheep - australia to singapore', 'aqiqah-au-sg-sheep'],
+    aliases: ['aqiqah sheep - australia to singapore', 'aqiqah-au-sg-sheep', 'prog-aqiqah-au-sg-sheep'],
     mapped: {
-      programme_id: 'prog-au-sg-sheep',
-      programme_name: 'Australia to Singapore - Sheep',
+      programme_id: 'prog-aqiqah-au-sg-sheep',
+      programme_name: 'Aqiqah Sheep - Australia to Singapore',
       country: 'Australia',
       animal_type: 'sheep',
       service_type: 'aqiqah',

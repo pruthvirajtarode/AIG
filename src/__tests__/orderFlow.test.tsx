@@ -877,16 +877,16 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
     const store = mountAppDataStore();
     let ctx = store.getState();
 
-    expect(LIVE_PROGRAMMES).toHaveLength(12);
+    expect(LIVE_PROGRAMMES).toHaveLength(17);
     const breedingProg = ctx.programmes.find(p => p.id === 'prog-id-breeding')!;
     expect(breedingProg).toBeDefined();
     expect(breedingProg.name).toBe('Indonesia - Breeding Programme');
     expect(isIndonesiaProgramme(breedingProg.name, breedingProg.country)).toBe(true);
     expect(isBreedingProgramme(breedingProg.name, breedingProg.supports_weight_timeline)).toBe(true);
 
-    // All 11 standard programmes must NOT enable weight timeline
+    // All 16 non-breeding programmes (11 Qurban + 5 Aqiqah) must NOT enable weight timeline
     const standardProgs = ctx.programmes.filter(p => p.id !== 'prog-id-breeding');
-    expect(standardProgs).toHaveLength(11);
+    expect(standardProgs).toHaveLength(16);
     for (const p of standardProgs) {
       expect(isBreedingProgramme(p.name, p.supports_weight_timeline)).toBe(false);
     }
@@ -3077,18 +3077,19 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
       expect(m?.unit_price_sgd).toBe(expectedPrice);
     }
 
-    // 2. All 5 Aqiqah programmes from Ethertronix DB
-    const aqiqahCases: Array<[string, string, string]> = [
-      [`Aqiqah Sheep ${em} Australia to Palestine`, 'prog-au-ps-sheep', 'Palestine'],
-      [`Aqiqah Goat ${em} Yemen`, 'prog-ye-goat-m', 'Yemen'],
-      [`Aqiqah Goat ${em} Africa`, 'prog-ug-goat', 'Uganda'],
-      [`Aqiqah Goat ${em} Indonesia`, 'prog-id-goat-xl', 'Indonesia'],
-      [`Aqiqah Sheep ${em} Australia to Singapore`, 'prog-au-sg-sheep', 'Australia'],
+    // 2. All 5 dedicated Aqiqah programmes from Ethertronix DB retain exact Aqiqah names & IDs
+    const aqiqahCases: Array<[string, string, string, string]> = [
+      [`Aqiqah Sheep ${em} Australia to Palestine`, 'prog-aqiqah-au-ps-sheep', 'Aqiqah Sheep - Australia to Palestine', 'Palestine'],
+      [`Aqiqah Goat ${em} Yemen`, 'prog-aqiqah-ye-goat', 'Aqiqah Goat - Yemen', 'Yemen'],
+      [`Aqiqah Goat ${em} Africa`, 'prog-aqiqah-ug-goat', 'Aqiqah Goat - Africa', 'Uganda'],
+      [`Aqiqah Goat ${em} Indonesia`, 'prog-aqiqah-id-goat', 'Aqiqah Goat - Indonesia', 'Indonesia'],
+      [`Aqiqah Sheep ${em} Australia to Singapore`, 'prog-aqiqah-au-sg-sheep', 'Aqiqah Sheep - Australia to Singapore', 'Australia'],
     ];
-    for (const [name, expectedId, expectedCountry] of aqiqahCases) {
+    for (const [name, expectedId, expectedName, expectedCountry] of aqiqahCases) {
       const m = resolveWebsiteProgramme(name);
       expect(m).not.toBeNull();
       expect(m?.programme_id).toBe(expectedId);
+      expect(m?.programme_name).toBe(expectedName);
       expect(m?.country).toBe(expectedCountry);
       expect(m?.service_type).toBe('aqiqah');
     }
@@ -3109,11 +3110,11 @@ describe('AIGMS Order Creation, Participant Matching, Dynamic Qurbans & Animal S
       ['8faa6720-53a8-43ca-ab70-be24bb5c65d5', 'prog-id-breeding', 'qurban'],
       ['383c1524-fe35-4e3b-a98e-2139a7e296d5', 'prog-ug-sheep', 'qurban'],
       ['d19bf445-f8c1-4a18-91e1-22e5d4a85be8', 'prog-ug-goat', 'qurban'],
-      ['ee8444b4-47c7-4ab3-9107-eca6b0e09ff9', 'prog-au-sg-sheep', 'aqiqah'],
-      ['1cf3168b-dd85-4ff7-8bd7-706db3be4d12', 'prog-au-ps-sheep', 'aqiqah'],
-      ['52884e5e-711b-424e-b5e0-a68965a0aa0b', 'prog-ye-goat-m', 'aqiqah'],
-      ['00864c2a-14e4-4b7b-be91-64669cf76142', 'prog-ug-goat', 'aqiqah'],
-      ['049edb70-3b4f-492b-ba7f-052256fb8830', 'prog-id-goat-xl', 'aqiqah'],
+      ['ee8444b4-47c7-4ab3-9107-eca6b0e09ff9', 'prog-aqiqah-au-sg-sheep', 'aqiqah'],
+      ['1cf3168b-dd85-4ff7-8bd7-706db3be4d12', 'prog-aqiqah-au-ps-sheep', 'aqiqah'],
+      ['52884e5e-711b-424e-b5e0-a68965a0aa0b', 'prog-aqiqah-ye-goat', 'aqiqah'],
+      ['00864c2a-14e4-4b7b-be91-64669cf76142', 'prog-aqiqah-ug-goat', 'aqiqah'],
+      ['049edb70-3b4f-492b-ba7f-052256fb8830', 'prog-aqiqah-id-goat', 'aqiqah'],
     ];
     for (const [uuid, expectedId, expectedService] of uuidCases) {
       const resolved = resolveWebsiteProgramme('Renamed Label', { programmeUuid: uuid });
